@@ -410,7 +410,9 @@ on_error:
  * Returns 1 if successful or 0 if not
  */
 int olecf_test_io_handle_read_directory_entries(
-     void )
+     size_t sector_size,
+     int number_of_sectors,
+     int expected_result )
 {
 	libbfio_handle_t *file_io_handle      = NULL;
 	libcdata_list_t *directory_entry_list = NULL;
@@ -419,14 +421,14 @@ int olecf_test_io_handle_read_directory_entries(
 	libolecf_io_handle_t *io_handle       = NULL;
 	uint8_t *data                         = NULL;
 	size_t data_size                      = 0;
+	size_t sector_offset                  = 0;
 	int number_of_elements                = 0;
-	int number_of_sectors                 = 1100;
 	int result                            = 0;
 	int sector_index                      = 0;
 
-	/* Initialize test with a directory of 1100 sectors that contain 1 stream directory entry each
+	/* Initialize test with a directory of sectors that contain 1 stream directory entry each
 	 */
-	data_size = (size_t) ( number_of_sectors + 1 ) * 512;
+	data_size = (size_t) ( number_of_sectors + 1 ) * sector_size;
 
 	data = (uint8_t *) memory_allocate(
 	                    data_size );
@@ -456,9 +458,11 @@ int olecf_test_io_handle_read_directory_entries(
 	{
 		/* Set the name to "A" and the type to stream
 		 */
-		data[ ( ( sector_index + 1 ) * 512 ) ]      = 'A';
-		data[ ( ( sector_index + 1 ) * 512 ) + 64 ] = 4;
-		data[ ( ( sector_index + 1 ) * 512 ) + 66 ] = LIBOLECF_ITEM_TYPE_STREAM;
+		sector_offset = (size_t) ( sector_index + 1 ) * sector_size;
+
+		data[ sector_offset ]      = 'A';
+		data[ sector_offset + 64 ] = 4;
+		data[ sector_offset + 66 ] = LIBOLECF_ITEM_TYPE_STREAM;
 
 		sat->sector_identifiers[ sector_index ] = (uint32_t) sector_index + 1;
 	}
@@ -474,7 +478,7 @@ int olecf_test_io_handle_read_directory_entries(
 	 1 );
 
 	io_handle->byte_order  = _BYTE_STREAM_ENDIAN_LITTLE;
-	io_handle->sector_size = 512;
+	io_handle->sector_size = sector_size;
 
 	result = olecf_test_open_file_io_handle(
 	          &file_io_handle,
@@ -509,27 +513,38 @@ int olecf_test_io_handle_read_directory_entries(
 	OLECF_TEST_ASSERT_EQUAL_INT(
 	 "result",
 	 result,
-	 1 );
+	 expected_result );
 
-	OLECF_TEST_ASSERT_IS_NULL(
-	 "error",
-	 error );
+	if( expected_result != 1 )
+	{
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
 
-	result = libcdata_list_get_number_of_elements(
-	          directory_entry_list,
-	          &number_of_elements,
-	          &error );
+		libcerror_error_free(
+		 &error );
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
 
-	OLECF_TEST_ASSERT_EQUAL_INT(
-	 "result",
-	 result,
-	 1 );
+		result = libcdata_list_get_number_of_elements(
+		          directory_entry_list,
+		          &number_of_elements,
+		          &error );
 
-	OLECF_TEST_ASSERT_EQUAL_INT(
-	 "number_of_elements",
-	 number_of_elements,
-	 number_of_sectors );
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
 
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "number_of_elements",
+		 number_of_elements,
+		 number_of_sectors );
+	}
 	/* Test error cases
 	 */
 	result = libolecf_io_handle_read_directory_entries(
@@ -672,9 +687,46 @@ int main(
 
 	/* TODO: add tests for libolecf_io_handle_read_ssat */
 
-	OLECF_TEST_RUN(
+	/* More sectors than the maximum recursion depth
+	 */
+	OLECF_TEST_RUN_WITH_ARGS(
 	 "libolecf_io_handle_read_directory_entries",
-	 olecf_test_io_handle_read_directory_entries );
+	 olecf_test_io_handle_read_directory_entries,
+	 512,
+	 1100,
+	 1 );
+
+	/* The maximum number of directory entries: 32768
+	 */
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 512,
+	 8192,
+	 1 );
+
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 512,
+	 8193,
+	 -1 );
+
+	/* The maximum number of sectors of 4096 bytes
+	 */
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 4096,
+	 1025,
+	 1 );
+
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 4096,
+	 1026,
+	 -1 );
 
 	/* TODO: add tests for libolecf_io_handle_read_stream */
 

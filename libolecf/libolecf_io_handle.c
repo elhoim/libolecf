@@ -1126,7 +1126,10 @@ int libolecf_io_handle_read_directory_entries(
 	while( ( directory_sector_identifier != LIBOLECF_SECTOR_IDENTIFIER_END_OF_CHAIN )
 	    && ( directory_sector_identifier != LIBOLECF_SECTOR_IDENTIFIER_UNUSED ) )
 	{
-		if( recursion_depth > LIBOLECF_MAXIMUM_DIRECTORY_ENTRIES_RECURSION_DEPTH )
+		/* The number of directory entries per sector depends on the sector size
+		 */
+		if( ( recursion_depth > LIBOLECF_MAXIMUM_DIRECTORY_ENTRIES_RECURSION_DEPTH )
+		 && ( ( (size_t) directory_entry_index + number_of_directory_sector_entries ) > LIBOLECF_MAXIMUM_NUMBER_OF_DIRECTORY_ENTRIES ) )
 		{
 			libcerror_error_set(
 			 error,
