@@ -33,6 +33,30 @@
 extern "C" {
 #endif
 
+typedef struct libolecf_directory_tree_pending_entry libolecf_directory_tree_pending_entry_t;
+
+struct libolecf_directory_tree_pending_entry
+{
+	/* The parent node
+	 */
+	libcdata_tree_node_t *parent_node;
+
+	/* The directory identifier
+	 */
+	uint32_t identifier;
+
+	/* Value to indicate the entry is a next entry, which must exist
+	 */
+	int is_next;
+};
+
+int libolecf_directory_tree_free(
+     libcdata_tree_node_t **directory_tree_root_node,
+     int (*value_free_function)(
+            intptr_t **value,
+            libcerror_error_t **error ),
+     libcerror_error_t **error );
+
 int libolecf_directory_tree_create(
      libcdata_tree_node_t **directory_tree_root_node,
      uint32_t *short_sector_stream_start_sector_identifier,
