@@ -687,7 +687,7 @@ int main(
 
 	/* TODO: add tests for libolecf_io_handle_read_ssat */
 
-	/* More sectors than the maximum recursion depth
+	/* More than 1025 sectors
 	 */
 	OLECF_TEST_RUN_WITH_ARGS(
 	 "libolecf_io_handle_read_directory_entries",
@@ -696,20 +696,20 @@ int main(
 	 1100,
 	 1 );
 
-	/* The maximum number of directory entries: 32768
+	/* The maximum number of directory entries: 32800
 	 */
 	OLECF_TEST_RUN_WITH_ARGS(
 	 "libolecf_io_handle_read_directory_entries",
 	 olecf_test_io_handle_read_directory_entries,
 	 512,
-	 8192,
+	 8200,
 	 1 );
 
 	OLECF_TEST_RUN_WITH_ARGS(
 	 "libolecf_io_handle_read_directory_entries",
 	 olecf_test_io_handle_read_directory_entries,
 	 512,
-	 8193,
+	 8201,
 	 -1 );
 
 	/* The maximum number of sectors of 4096 bytes
