@@ -1,6 +1,6 @@
 # Tests library functions and types.
 
-$LibraryTests = "allocation_table directory_entry error file_header io_handle item notify property_section property_set property_value"
+$LibraryTests = "allocation_table directory_entry directory_tree error file_header io_handle item notify property_section property_set property_value"
 $LibraryTestsWithInput = "file support"
 $OptionSets = "" -split " "
 

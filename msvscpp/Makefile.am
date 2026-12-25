@@ -17,6 +17,7 @@ MSVSCPP_FILES = \
 	libuna/libuna.vcproj \
 	olecf_test_allocation_table/olecf_test_allocation_table.vcproj \
 	olecf_test_directory_entry/olecf_test_directory_entry.vcproj \
+	olecf_test_directory_tree/olecf_test_directory_tree.vcproj \
 	olecf_test_error/olecf_test_error.vcproj \
 	olecf_test_file/olecf_test_file.vcproj \
 	olecf_test_file_header/olecf_test_file_header.vcproj \

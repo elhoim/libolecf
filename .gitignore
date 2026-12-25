@@ -143,6 +143,7 @@ stamp-h[1-9]
 /tests/notify_stream.log
 /tests/olecf_test_allocation_table
 /tests/olecf_test_directory_entry
+/tests/olecf_test_directory_tree
 /tests/olecf_test_error
 /tests/olecf_test_file
 /tests/olecf_test_file_header

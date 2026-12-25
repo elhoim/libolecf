@@ -39,6 +39,7 @@ check_SCRIPTS = \
 check_PROGRAMS = \
 	olecf_test_allocation_table \
 	olecf_test_directory_entry \
+	olecf_test_directory_tree \
 	olecf_test_error \
 	olecf_test_file \
 	olecf_test_file_header \
@@ -76,6 +77,20 @@ olecf_test_directory_entry_SOURCES = \
 	olecf_test_unused.h
 
 olecf_test_directory_entry_LDADD = \
+	../libolecf/libolecf.la \
+	@LIBCERROR_LIBADD@
+
+olecf_test_directory_tree_SOURCES = \
+	olecf_test_directory_tree.c \
+	olecf_test_libcdata.h \
+	olecf_test_libcerror.h \
+	olecf_test_libolecf.h \
+	olecf_test_macros.h \
+	olecf_test_memory.c olecf_test_memory.h \
+	olecf_test_unused.h
+
+olecf_test_directory_tree_LDADD = \
+	@LIBCDATA_LIBADD@ \
 	../libolecf/libolecf.la \
 	@LIBCERROR_LIBADD@
 
@@ -139,7 +154,10 @@ olecf_test_file_header_LDADD = \
 	@LIBCERROR_LIBADD@
 
 olecf_test_io_handle_SOURCES = \
+	olecf_test_functions.c olecf_test_functions.h \
 	olecf_test_io_handle.c \
+	olecf_test_libbfio.h \
+	olecf_test_libcdata.h \
 	olecf_test_libcerror.h \
 	olecf_test_libolecf.h \
 	olecf_test_macros.h \
@@ -147,6 +165,14 @@ olecf_test_io_handle_SOURCES = \
 	olecf_test_unused.h
 
 olecf_test_io_handle_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
 	../libolecf/libolecf.la \
 	@LIBCERROR_LIBADD@
 

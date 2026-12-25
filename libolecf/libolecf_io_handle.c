@@ -1032,7 +1032,6 @@ int libolecf_io_handle_read_directory_entries(
 	uint32_t directory_sector_identifier              = 0;
 	int directory_entry_index                         = 0;
 	int directory_sector_index                        = 0;
-	int recursion_depth                               = 0;
 	int result                                        = 0;
 
 	if( io_handle == NULL )
@@ -1126,19 +1125,17 @@ int libolecf_io_handle_read_directory_entries(
 	while( ( directory_sector_identifier != LIBOLECF_SECTOR_IDENTIFIER_END_OF_CHAIN )
 	    && ( directory_sector_identifier != LIBOLECF_SECTOR_IDENTIFIER_UNUSED ) )
 	{
-		if( recursion_depth > LIBOLECF_MAXIMUM_DIRECTORY_ENTRIES_RECURSION_DEPTH )
+		if( ( (size_t) directory_entry_index + number_of_directory_sector_entries ) > LIBOLECF_MAXIMUM_NUMBER_OF_DIRECTORY_ENTRIES )
 		{
 			libcerror_error_set(
 			 error,
 			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
 			 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
-			 "%s: invalid recursion depth value out of bounds.",
+			 "%s: invalid number of directory entries value out of bounds.",
 			 function );
 
 			goto on_error;
 		}
-		recursion_depth++;
-
 		result = libcdata_range_list_range_is_present(
 		          read_directory_sector_list,
 		          (uint64_t) directory_sector_identifier,

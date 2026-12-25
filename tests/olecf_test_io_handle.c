@@ -20,19 +20,27 @@
  */
 
 #include <common.h>
+#include <byte_stream.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
 #include <stdlib.h>
 #endif
 
+#include "olecf_test_functions.h"
+#include "olecf_test_libbfio.h"
+#include "olecf_test_libcdata.h"
 #include "olecf_test_libcerror.h"
 #include "olecf_test_libolecf.h"
 #include "olecf_test_macros.h"
 #include "olecf_test_memory.h"
 #include "olecf_test_unused.h"
 
+#include "../libolecf/libolecf_allocation_table.h"
+#include "../libolecf/libolecf_definitions.h"
+#include "../libolecf/libolecf_directory_entry.h"
 #include "../libolecf/libolecf_io_handle.h"
 
 #if defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT )
@@ -398,6 +406,250 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libolecf_io_handle_read_directory_entries function
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_io_handle_read_directory_entries(
+     size_t sector_size,
+     int number_of_sectors,
+     int expected_result )
+{
+	libbfio_handle_t *file_io_handle      = NULL;
+	libcdata_list_t *directory_entry_list = NULL;
+	libcerror_error_t *error              = NULL;
+	libolecf_allocation_table_t *sat      = NULL;
+	libolecf_io_handle_t *io_handle       = NULL;
+	uint8_t *data                         = NULL;
+	size_t data_size                      = 0;
+	size_t sector_offset                  = 0;
+	int number_of_elements                = 0;
+	int result                            = 0;
+	int sector_index                      = 0;
+
+	/* Initialize test with a directory of sectors that contain 1 stream directory entry each
+	 */
+	data_size = (size_t) ( number_of_sectors + 1 ) * sector_size;
+
+	data = (uint8_t *) memory_allocate(
+	                    data_size );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 data );
+
+	memory_set(
+	 data,
+	 0,
+	 data_size );
+
+	result = libolecf_allocation_table_initialize(
+	          &sat,
+	          number_of_sectors,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( sector_index = 0;
+	     sector_index < number_of_sectors;
+	     sector_index++ )
+	{
+		/* Set the name to "A" and the type to stream
+		 */
+		sector_offset = (size_t) ( sector_index + 1 ) * sector_size;
+
+		data[ sector_offset ]      = 'A';
+		data[ sector_offset + 64 ] = 4;
+		data[ sector_offset + 66 ] = LIBOLECF_ITEM_TYPE_STREAM;
+
+		sat->sector_identifiers[ sector_index ] = (uint32_t) sector_index + 1;
+	}
+	sat->sector_identifiers[ number_of_sectors - 1 ] = LIBOLECF_SECTOR_IDENTIFIER_END_OF_CHAIN;
+
+	result = libolecf_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->byte_order  = _BYTE_STREAM_ENDIAN_LITTLE;
+	io_handle->sector_size = sector_size;
+
+	result = olecf_test_open_file_io_handle(
+	          &file_io_handle,
+	          data,
+	          data_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_list_initialize(
+	          &directory_entry_list,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test regular cases
+	 */
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_entry_list,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 expected_result );
+
+	if( expected_result != 1 )
+	{
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		result = libcdata_list_get_number_of_elements(
+		          directory_entry_list,
+		          &number_of_elements,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "number_of_elements",
+		 number_of_elements,
+		 number_of_sectors );
+	}
+	/* Test error cases
+	 */
+	result = libolecf_io_handle_read_directory_entries(
+	          NULL,
+	          file_io_handle,
+	          sat,
+	          directory_entry_list,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libcdata_list_free(
+	          &directory_entry_list,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libolecf_directory_entry_free,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = olecf_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libolecf_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_allocation_table_free(
+	          &sat,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_free(
+	 data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory_entry_list != NULL )
+	{
+		libcdata_list_free(
+		 &directory_entry_list,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libolecf_directory_entry_free,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		olecf_test_close_file_io_handle(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libolecf_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( sat != NULL )
+	{
+		libolecf_allocation_table_free(
+		 &sat,
+		 NULL );
+	}
+	if( data != NULL )
+	{
+		memory_free(
+		 data );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
 
 /* The main program
@@ -435,7 +687,46 @@ int main(
 
 	/* TODO: add tests for libolecf_io_handle_read_ssat */
 
-	/* TODO: add tests for libolecf_io_handle_read_directory_entries */
+	/* More than 1025 sectors
+	 */
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 512,
+	 1100,
+	 1 );
+
+	/* The maximum number of directory entries: 32800
+	 */
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 512,
+	 8200,
+	 1 );
+
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 512,
+	 8201,
+	 -1 );
+
+	/* The maximum number of sectors of 4096 bytes
+	 */
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 4096,
+	 1025,
+	 1 );
+
+	OLECF_TEST_RUN_WITH_ARGS(
+	 "libolecf_io_handle_read_directory_entries",
+	 olecf_test_io_handle_read_directory_entries,
+	 4096,
+	 1026,
+	 -1 );
 
 	/* TODO: add tests for libolecf_io_handle_read_stream */
 

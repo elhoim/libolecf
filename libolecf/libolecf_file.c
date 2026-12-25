@@ -781,7 +781,7 @@ int libolecf_file_close(
 	}
 	if( internal_file->directory_tree_root_node != NULL )
 	{
-		if( libcdata_tree_node_free(
+		if( libolecf_directory_tree_free(
 		     &( internal_file->directory_tree_root_node ),
 		     (int (*)(intptr_t **, libcerror_error_t **)) &libolecf_directory_entry_free,
 		     error ) != 1 )
@@ -1149,7 +1149,7 @@ on_error:
 	}
 	if( internal_file->directory_tree_root_node != NULL )
 	{
-		libcdata_tree_node_free(
+		libolecf_directory_tree_free(
 		 &( internal_file->directory_tree_root_node ),
 		 NULL,
 		 NULL );
