@@ -174,7 +174,9 @@ olecf_test_io_handle_LDADD = \
 	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libolecf/libolecf.la \
-	@LIBCERROR_LIBADD@
+	@LIBCTHREADS_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@
 
 olecf_test_item_SOURCES = \
 	olecf_test_item.c \
