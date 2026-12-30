@@ -3,7 +3,7 @@
 	ProjectType="Visual C++"
 	Version="9,00"
 	Name="olecf_test_directory_tree"
-	ProjectGUID="{C5771480-9B32-44E4-B192-FBD5100C4A5B}"
+	ProjectGUID="{DC3B00BA-A3DF-4034-AF21-DD18213E7CF3}"
 	RootNamespace="olecf_test_directory_tree"
 	Keyword="Win32Proj"
 	TargetFrameworkVersion="131072"
