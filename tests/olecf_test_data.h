@@ -54,6 +54,17 @@ uint8_t *olecf_test_data_generate_property_info_file(
           size_t *data_size,
           uint8_t byte_order );
 
+uint8_t *olecf_test_data_generate_file_with_property_set_stream(
+          size_t *data_size,
+          const uint8_t *stream_data,
+          size_t stream_data_size );
+
+int olecf_test_data_write_patched_file(
+     const char *filename,
+     size_t offset,
+     const uint8_t *data,
+     size_t data_size );
+
 int olecf_test_data_write_property_info_file(
      const char *filename,
      uint8_t byte_order );

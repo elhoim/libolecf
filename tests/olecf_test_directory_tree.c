@@ -829,6 +829,139 @@ on_error:
 	return( 0 );
 }
 
+/* Tests libolecf_directory_tree_create with names that have the same size in bytes
+ * as the number of characters of the summary information names
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_directory_tree_create_similar_names(
+     void )
+{
+	const char *names[ 3 ]                         = { "Root Entry", "ThirteenChars", "NineChars" };
+
+	libcdata_list_t *directory_entry_list          = NULL;
+	libcdata_tree_node_t *root_node                = NULL;
+	libcerror_error_t *error                       = NULL;
+	libolecf_directory_entry_t *doc_summary_entry  = NULL;
+	libolecf_directory_entry_t *entry              = NULL;
+	libolecf_directory_entry_t *summary_entry      = NULL;
+	uint32_t short_sector_start                    = 0;
+	int entry_index                                = 0;
+	int result                                     = 0;
+
+	result = libcdata_list_initialize(
+	          &directory_entry_list,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( entry_index = 0;
+	     entry_index < 3;
+	     entry_index++ )
+	{
+		result = olecf_test_directory_tree_create_entry(
+		          &entry,
+		          (uint32_t) entry_index,
+		          names[ entry_index ],
+		          ( entry_index == 0 ) ? LIBOLECF_ITEM_TYPE_ROOT_STORAGE : LIBOLECF_ITEM_TYPE_STREAM,
+		          LIBOLECF_SECTOR_IDENTIFIER_UNUSED,
+		          ( entry_index == 1 ) ? 2 : LIBOLECF_SECTOR_IDENTIFIER_UNUSED,
+		          ( entry_index == 0 ) ? 1 : LIBOLECF_SECTOR_IDENTIFIER_UNUSED,
+		          0,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libcdata_list_append_value(
+		          directory_entry_list,
+		          (intptr_t *) entry,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		entry = NULL;
+	}
+	result = libolecf_directory_tree_create(
+	          &root_node,
+	          &short_sector_start,
+	          &doc_summary_entry,
+	          &summary_entry,
+	          directory_entry_list,
+	          LIBOLECF_ENDIAN_LITTLE,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "doc_summary_entry",
+	 doc_summary_entry );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "summary_entry",
+	 summary_entry );
+
+	result = libcdata_tree_node_free(
+	          &root_node,
+	          NULL,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_list_free(
+	          &directory_entry_list,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libolecf_directory_entry_free,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( entry != NULL )
+	{
+		libolecf_directory_entry_free(
+		 &entry,
+		 NULL );
+	}
+	if( root_node != NULL )
+	{
+		libcdata_tree_node_free(
+		 &root_node,
+		 NULL,
+		 NULL );
+	}
+	if( directory_entry_list != NULL )
+	{
+		libcdata_list_free(
+		 &directory_entry_list,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libolecf_directory_entry_free,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* Tests libolecf_directory_tree_create_process_entry error cases
  * Returns 1 if successful or 0 if not
  */
@@ -1223,6 +1356,10 @@ int main(
 	OLECF_TEST_RUN(
 	 "libolecf_directory_tree_create",
 	 olecf_test_directory_tree_create );
+
+	OLECF_TEST_RUN(
+	 "libolecf_directory_tree_create_similar_names",
+	 olecf_test_directory_tree_create_similar_names );
 
 	OLECF_TEST_RUN(
 	 "libolecf_directory_tree_create_process_entry",

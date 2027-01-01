@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #endif
 
+#include "olecf_test_data.h"
 #include "olecf_test_functions.h"
 #include "olecf_test_getopt.h"
 #include "olecf_test_libbfio.h"
@@ -713,6 +714,192 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libolecf_check_file_signature_file_io_handle function with a file IO handle
+ * that fails and with the beta signature
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_check_file_signature_failing_file_io_handle(
+     void )
+{
+	uint8_t data[ 8 ] = { 0x0e, 0x11, 0xfc, 0x0d, 0xd0, 0xcf, 0x11, 0x0e };
+
+	olecf_test_fake_io_handle_t fake_io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	result = olecf_test_fake_file_io_handle_initialize(
+	          &file_io_handle,
+	          &fake_io_handle,
+	          data,
+	          8,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test the beta signature
+	 */
+	result = libolecf_check_file_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test with is open, open, read and close failing
+	 */
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		fake_io_handle.fail_is_open                = ( test_number == 0 );
+		fake_io_handle.fail_open                   = ( test_number == 1 );
+		fake_io_handle.number_of_reads_before_fail = ( test_number == 2 ) ? 0 : -1;
+		fake_io_handle.fail_close                  = ( test_number == 3 );
+
+		result = libolecf_check_file_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		/* A file IO handle opened by the function is closed on error
+		 */
+		if( test_number != 3 )
+		{
+			OLECF_TEST_ASSERT_EQUAL_INT(
+			 "fake_io_handle.is_open",
+			 fake_io_handle.is_open,
+			 0 );
+		}
+	}
+	fake_io_handle.fail_close = 0;
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+/* Tests the libolecf_check_file_signature function with malloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_check_file_signature_failing_memory(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	result = olecf_test_data_write_file(
+	          "olecf_test_support_memory.olecf",
+	          LIBOLECF_ENDIAN_LITTLE );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		olecf_test_malloc_attempts_before_fail = test_number;
+
+		result = libolecf_check_file_signature(
+		          "olecf_test_support_memory.olecf",
+		          &error );
+
+		if( olecf_test_malloc_attempts_before_fail != -1 )
+		{
+			olecf_test_malloc_attempts_before_fail = -1;
+
+			break;
+		}
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	OLECF_TEST_ASSERT_LESS_THAN_INT(
+	 "test_number",
+	 test_number,
+	 64 );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	(void) remove(
+	        "olecf_test_support_memory.olecf" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	(void) remove(
+	        "olecf_test_support_memory.olecf" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -785,6 +972,18 @@ int main(
 	 "libolecf_check_file_signature_file_io_handle",
 	 olecf_test_check_file_signature_file_io_handle,
 	 source );
+
+	OLECF_TEST_RUN(
+	 "libolecf_check_file_signature_failing_file_io_handle",
+	 olecf_test_check_file_signature_failing_file_io_handle );
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+	OLECF_TEST_RUN(
+	 "libolecf_check_file_signature_failing_memory",
+	 olecf_test_check_file_signature_failing_memory );
+
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 

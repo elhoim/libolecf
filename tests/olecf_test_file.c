@@ -2287,8 +2287,6 @@ on_error:
 	return( 0 );
 }
 
-#if defined( HAVE_WIDE_CHARACTER_TYPE )
-
 /* Tests the libolecf_file_get_item_by_utf16_path function
  * Returns 1 if successful or 0 if not
  */
@@ -2522,8 +2520,6 @@ on_error:
 	}
 	return( 0 );
 }
-
-#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
 /* Tests the libolecf_file_get_unallocated_block function
  * Returns 1 if successful or 0 if not
@@ -5368,6 +5364,1704 @@ on_error:
 	return( 0 );
 }
 
+typedef struct olecf_test_file_patch olecf_test_file_patch_t;
+
+struct olecf_test_file_patch
+{
+	/* The offsets of the values to overwrite
+	 */
+	size_t offsets[ 2 ];
+
+	/* The sizes of the values, 0 if not used
+	 */
+	size_t sizes[ 2 ];
+
+	/* The little-endian values
+	 */
+	uint32_t values[ 2 ];
+};
+
+/* Tests opening damaged and cut off files
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_file_open_damaged(
+     void )
+{
+	olecf_test_file_patch_t patches[ ] = {
+		/* Invalid signature */
+		{ { 0, 0 }, { 4, 0 }, { 0x00000000UL, 0x00000000UL } },
+		/* Invalid byte order */
+		{ { 28, 0 }, { 2, 0 }, { 0x00000000UL, 0x00000000UL } },
+		/* Sector size out of bounds */
+		{ { 30, 0 }, { 2, 0 }, { 0x00000010UL, 0x00000000UL } },
+		/* Short sector size out of bounds */
+		{ { 32, 0 }, { 2, 0 }, { 0x00000010UL, 0x00000000UL } },
+		/* Sector size of 1 byte */
+		{ { 30, 0 }, { 2, 0 }, { 0x00000000UL, 0x00000000UL } },
+		/* Sector size that is not a multitude of the directory entry size */
+		{ { 30, 0 }, { 2, 0 }, { 0x00000006UL, 0x00000000UL } },
+		/* Missing MSAT sector identifier */
+		{ { 72, 0 }, { 4, 0 }, { 0x00000001UL, 0x00000000UL } },
+		/* MSAT sector beyond the end of the file */
+		{ { 68, 72 }, { 4, 4 }, { 0x00001000UL, 0x00000001UL } },
+		/* No root directory sector */
+		{ { 48, 0 }, { 4, 0 }, { 0xfffffffeUL, 0x00000000UL } },
+		/* Root directory sector beyond the end of the file */
+		{ { 48, 0 }, { 4, 0 }, { 0x00001000UL, 0x00000000UL } },
+		/* Root directory sector not in the SAT */
+		{ { 44, 0 }, { 4, 0 }, { 0x00000000UL, 0x00000000UL } },
+		/* Invalid directory entry name size */
+		{ { 1600, 0 }, { 2, 0 }, { 0x00000082UL, 0x00000000UL } },
+		/* No root storage */
+		{ { 1602, 0 }, { 1, 0 }, { 0x00000002UL, 0x00000000UL } } };
+
+	size_t cut_off_sizes[ 4 ]        = { 1, 511, 1536, 2047 };
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libolecf_file_t *file            = NULL;
+	uint8_t *file_data               = NULL;
+	uint8_t *patched_data            = NULL;
+	size_t data_size                 = 0;
+	size_t file_size                 = 0;
+	size_t value_offset              = 0;
+	size_t byte_index                = 0;
+	int number_of_patches            = (int) ( sizeof( patches ) / sizeof( olecf_test_file_patch_t ) );
+	int patch_index                  = 0;
+	int result                       = 0;
+	int value_index                  = 0;
+
+	file_data = olecf_test_data_generate_file(
+	             &file_size,
+	             LIBOLECF_ENDIAN_LITTLE );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "file_data",
+	 file_data );
+
+	patched_data = (uint8_t *) memory_allocate(
+	                            file_size );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "patched_data",
+	 patched_data );
+
+	result = libolecf_file_initialize(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( patch_index = 0;
+	     patch_index < ( number_of_patches + 4 );
+	     patch_index++ )
+	{
+		if( memory_copy(
+		     patched_data,
+		     file_data,
+		     file_size ) == NULL )
+		{
+			goto on_error;
+		}
+		data_size = file_size;
+
+		if( patch_index < number_of_patches )
+		{
+			for( value_index = 0;
+			     value_index < 2;
+			     value_index++ )
+			{
+				value_offset = patches[ patch_index ].offsets[ value_index ];
+
+				for( byte_index = 0;
+				     byte_index < patches[ patch_index ].sizes[ value_index ];
+				     byte_index++ )
+				{
+					patched_data[ value_offset + byte_index ] = (uint8_t) ( patches[ patch_index ].values[ value_index ] >> ( 8 * byte_index ) );
+				}
+			}
+		}
+		else
+		{
+			data_size = cut_off_sizes[ patch_index - number_of_patches ];
+		}
+		result = olecf_test_open_file_io_handle(
+		          &file_io_handle,
+		          patched_data,
+		          data_size,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libolecf_file_open_file_io_handle(
+		          file,
+		          file_io_handle,
+		          LIBOLECF_OPEN_READ,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = olecf_test_close_file_io_handle(
+		          &file_io_handle,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+	}
+	/* Test that the file can still be used after the failures
+	 */
+	result = olecf_test_open_file_io_handle(
+	          &file_io_handle,
+	          file_data,
+	          file_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_free(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = olecf_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 patched_data );
+
+	memory_free(
+	 file_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file != NULL )
+	{
+		libolecf_file_free(
+		 &file,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( patched_data != NULL )
+	{
+		memory_free(
+		 patched_data );
+	}
+	if( file_data != NULL )
+	{
+		memory_free(
+		 file_data );
+	}
+	return( 0 );
+}
+
+/* Tests opening and closing a file with a file IO handle that fails
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_file_open_failing_file_io_handle(
+     void )
+{
+	olecf_test_fake_io_handle_t fake_io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libolecf_file_t *file            = NULL;
+	uint8_t *file_data               = NULL;
+	size_t file_size                 = 0;
+	int result                       = 0;
+
+	file_data = olecf_test_data_generate_file(
+	             &file_size,
+	             LIBOLECF_ENDIAN_LITTLE );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "file_data",
+	 file_data );
+
+	result = olecf_test_fake_file_io_handle_initialize(
+	          &file_io_handle,
+	          &fake_io_handle,
+	          file_data,
+	          file_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_initialize(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          NULL,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test close of a file that is not open
+	 */
+	result = libolecf_file_close(
+	          file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test invalid and unsupported access flags
+	 */
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_ACCESS_FLAG_WRITE,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_ACCESS_FLAG_READ | LIBOLECF_ACCESS_FLAG_WRITE,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fake_io_handle.fail_is_open = 1;
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fake_io_handle.fail_is_open = 0;
+	fake_io_handle.fail_open    = 1;
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test that a file IO handle that was opened by the library is closed on error
+	 */
+	fake_io_handle.fail_open                   = 0;
+	fake_io_handle.number_of_reads_before_fail = 0;
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "fake_io_handle.is_open",
+	 fake_io_handle.is_open,
+	 0 );
+
+	/* Test close that fails
+	 */
+	fake_io_handle.number_of_reads_before_fail = -1;
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Opening a file that is already open is not supported
+	 */
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fake_io_handle.fail_close = 1;
+
+	result = libolecf_file_close(
+	          file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test free of an open file of which the close fails
+	 */
+	fake_io_handle.fail_close = 0;
+	fake_io_handle.is_open    = 0;
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fake_io_handle.fail_close = 1;
+
+	result = libolecf_file_free(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "file",
+	 file );
+
+	fake_io_handle.fail_close = 0;
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_free(
+	 file_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file != NULL )
+	{
+		libolecf_file_free(
+		 &file,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( file_data != NULL )
+	{
+		memory_free(
+		 file_data );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+/* Tests opening a file with failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_file_open_failing_memory(
+     void )
+{
+	int *memory_functions[ 3 ]       = {
+		&olecf_test_malloc_attempts_before_fail,
+		&olecf_test_memset_attempts_before_fail,
+		&olecf_test_memcpy_attempts_before_fail };
+
+	olecf_test_fake_io_handle_t fake_io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libolecf_file_t *file            = NULL;
+	uint8_t *file_data               = NULL;
+	size_t file_size                 = 0;
+	int function_index               = 0;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	result = olecf_test_data_write_file(
+	          "olecf_test_file_memory.olecf",
+	          LIBOLECF_ENDIAN_LITTLE );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_data = olecf_test_data_generate_file(
+	             &file_size,
+	             LIBOLECF_ENDIAN_LITTLE );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "file_data",
+	 file_data );
+
+	result = olecf_test_fake_file_io_handle_initialize(
+	          &file_io_handle,
+	          &fake_io_handle,
+	          file_data,
+	          file_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_initialize(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Function index 0, 1 and 2 test libolecf_file_open_file_io_handle and 3, 4 and 5 libolecf_file_open
+	 * with respectively malloc, memset and memcpy failing
+	 */
+	for( function_index = 0;
+	     function_index < 6;
+	     function_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 1024;
+		     test_number++ )
+		{
+			*( memory_functions[ function_index % 3 ] ) = test_number;
+
+			if( function_index < 3 )
+			{
+				result = libolecf_file_open_file_io_handle(
+				          file,
+				          file_io_handle,
+				          LIBOLECF_OPEN_READ,
+				          &error );
+			}
+			else
+			{
+				result = libolecf_file_open(
+				          file,
+				          "olecf_test_file_memory.olecf",
+				          LIBOLECF_OPEN_READ,
+				          &error );
+			}
+			if( *( memory_functions[ function_index % 3 ] ) != -1 )
+			{
+				*( memory_functions[ function_index % 3 ] ) = -1;
+
+				break;
+			}
+			if( result == -1 )
+			{
+				OLECF_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+			}
+			else
+			{
+				/* A failure to read the SAT or SSAT is not reported by open
+				 */
+				libcerror_error_free(
+				 &error );
+
+				result = libolecf_file_close(
+				          file,
+				          &error );
+
+				OLECF_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 0 );
+			}
+		}
+		OLECF_TEST_ASSERT_LESS_THAN_INT(
+		 "test_number",
+		 test_number,
+		 1024 );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libolecf_file_close(
+		          file,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+	}
+	result = libolecf_file_free(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_free(
+	 file_data );
+
+	(void) remove(
+	        "olecf_test_file_memory.olecf" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file != NULL )
+	{
+		libolecf_file_free(
+		 &file,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( file_data != NULL )
+	{
+		memory_free(
+		 file_data );
+	}
+	(void) remove(
+	        "olecf_test_file_memory.olecf" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
+
+typedef struct olecf_test_file_path olecf_test_file_path_t;
+
+struct olecf_test_file_path
+{
+	/* The path
+	 */
+	const char *path;
+
+	/* The path length
+	 */
+	size_t path_length;
+
+	/* The expected result
+	 */
+	int result;
+
+	/* The expected name of the item
+	 */
+	const char *name;
+};
+
+/* Tests retrieving items by path in a file with a sub storage
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_file_get_item_by_nested_path(
+     void )
+{
+	olecf_test_file_path_t paths[ ] = {
+		{ "", 0, 1, "Root Entry" },
+		{ "\\", 1, 1, "Root Entry" },
+		{ "\\SubStorage", 11, 1, "SubStorage" },
+		{ "SubStorage\\ShortStream", 22, 1, "ShortStream" },
+		{ "\\SubStorage\\LargeStream", 23, 1, "LargeStream" },
+		{ "SubStorage\\Missing", 18, 0, "" },
+		{ "Missing\\ShortStream", 19, 0, "" },
+		{ "ShortStream", 11, 0, "" },
+		{ "\\\\SubStorage", 12, 0, "" },
+		{ "SubStorage\\\\ShortStream", 23, 0, "" } };
+
+	uint16_t utf16_path[ 32 ];
+	uint8_t utf8_name[ 32 ];
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libolecf_file_t *file            = NULL;
+	libolecf_item_t *item            = NULL;
+	uint8_t *file_data               = NULL;
+	size_t character_index           = 0;
+	size_t file_size                 = 0;
+	int encoding_index               = 0;
+	int number_of_paths              = (int) ( sizeof( paths ) / sizeof( olecf_test_file_path_t ) );
+	int path_index                   = 0;
+	int result                       = 0;
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+	int function_index               = 0;
+#endif
+
+	file_data = olecf_test_data_generate_file(
+	             &file_size,
+	             LIBOLECF_ENDIAN_LITTLE );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "file_data",
+	 file_data );
+
+	result = olecf_test_open_file_io_handle(
+	          &file_io_handle,
+	          file_data,
+	          file_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_initialize(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( path_index = 0;
+	     path_index < number_of_paths;
+	     path_index++ )
+	{
+		for( character_index = 0;
+		     character_index <= paths[ path_index ].path_length;
+		     character_index++ )
+		{
+			utf16_path[ character_index ] = (uint16_t) paths[ path_index ].path[ character_index ];
+		}
+		/* Test the UTF-8 and UTF-16 variant of the function
+		 */
+		for( encoding_index = 0;
+		     encoding_index < 2;
+		     encoding_index++ )
+		{
+			if( encoding_index == 0 )
+			{
+				result = libolecf_file_get_item_by_utf8_path(
+				          file,
+				          (uint8_t *) paths[ path_index ].path,
+				          paths[ path_index ].path_length,
+				          &item,
+				          &error );
+			}
+			else
+			{
+				result = libolecf_file_get_item_by_utf16_path(
+				          file,
+				          utf16_path,
+				          paths[ path_index ].path_length,
+				          &item,
+				          &error );
+			}
+			OLECF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 paths[ path_index ].result );
+
+			OLECF_TEST_ASSERT_IS_NULL(
+			 "error",
+			 error );
+
+			if( result == 0 )
+			{
+				OLECF_TEST_ASSERT_IS_NULL(
+				 "item",
+				 item );
+
+				continue;
+			}
+			result = libolecf_item_get_utf8_name(
+			          item,
+			          utf8_name,
+			          32,
+			          &error );
+
+			OLECF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = narrow_string_compare(
+			          (char *) utf8_name,
+			          paths[ path_index ].name,
+			          narrow_string_length(
+			           paths[ path_index ].name ) + 1 );
+
+			OLECF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			result = libolecf_item_free(
+			          &item,
+			          &error );
+
+			OLECF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Test paths that are not valid UTF-8 and UTF-16
+	 */
+	utf16_path[ 0 ] = 0xdc00;
+	utf16_path[ 1 ] = 0xdc00;
+	utf16_path[ 2 ] = 0;
+
+	result = libolecf_file_get_item_by_utf8_path(
+	          file,
+	          (uint8_t *) "\xc0\xc0",
+	          2,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_item_by_utf16_path(
+	          file,
+	          utf16_path,
+	          2,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          NULL,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+	/* Test retrieving an item with malloc failing
+	 */
+	for( character_index = 0;
+	     character_index < 10;
+	     character_index++ )
+	{
+		utf16_path[ character_index ] = (uint16_t) "SubStorage"[ character_index ];
+	}
+	for( function_index = 0;
+	     function_index < 3;
+	     function_index++ )
+	{
+		olecf_test_malloc_attempts_before_fail = 0;
+
+		if( function_index == 0 )
+		{
+			result = libolecf_file_get_root_item(
+			          file,
+			          &item,
+			          &error );
+		}
+		else if( function_index == 1 )
+		{
+			result = libolecf_file_get_item_by_utf8_path(
+			          file,
+			          (uint8_t *) "SubStorage",
+			          10,
+			          &item,
+			          &error );
+		}
+		else
+		{
+			result = libolecf_file_get_item_by_utf16_path(
+			          file,
+			          utf16_path,
+			          10,
+			          &item,
+			          &error );
+		}
+		if( olecf_test_malloc_attempts_before_fail != -1 )
+		{
+			olecf_test_malloc_attempts_before_fail = -1;
+
+			if( item != NULL )
+			{
+				libolecf_item_free(
+				 &item,
+				 NULL );
+			}
+		}
+		else
+		{
+			OLECF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			OLECF_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+
+			OLECF_TEST_ASSERT_IS_NULL(
+			 "item",
+			 item );
+		}
+	}
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
+
+	result = libolecf_file_free(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = olecf_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 file_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( item != NULL )
+	{
+		libolecf_item_free(
+		 &item,
+		 NULL );
+	}
+	if( file != NULL )
+	{
+		libolecf_file_free(
+		 &file,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( file_data != NULL )
+	{
+		memory_free(
+		 file_data );
+	}
+	return( 0 );
+}
+
+/* Tests a file of which the root storage has no sub items
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_file_with_empty_root_storage(
+     void )
+{
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libolecf_file_t *file            = NULL;
+	libolecf_item_t *item            = NULL;
+	uint8_t *file_data               = NULL;
+	size_t file_size                 = 0;
+	int result                       = 0;
+
+	file_data = olecf_test_data_generate_file(
+	             &file_size,
+	             LIBOLECF_ENDIAN_LITTLE );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "file_data",
+	 file_data );
+
+	/* Change the sub directory identifier of the root directory entry into unused
+	 */
+	file_data[ 1536 + 76 ] = 0xff;
+	file_data[ 1536 + 77 ] = 0xff;
+	file_data[ 1536 + 78 ] = 0xff;
+	file_data[ 1536 + 79 ] = 0xff;
+
+	result = olecf_test_open_file_io_handle(
+	          &file_io_handle,
+	          file_data,
+	          file_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_initialize(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_get_root_item(
+	          file,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "item",
+	 item );
+
+	result = libolecf_file_free(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = olecf_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 file_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( item != NULL )
+	{
+		libolecf_item_free(
+		 &item,
+		 NULL );
+	}
+	if( file != NULL )
+	{
+		libolecf_file_free(
+		 &file,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( file_data != NULL )
+	{
+		memory_free(
+		 file_data );
+	}
+	return( 0 );
+}
+
+#if defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT )
+
+/* Tests the functions on a file with missing or already set internal values
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_file_internal_values(
+     void )
+{
+	uint16_t utf16_path[ 1 ]                = { 0 };
+
+	libcerror_error_t *error                = NULL;
+	libolecf_file_t *file                   = NULL;
+	libolecf_internal_file_t *internal_file = NULL;
+	libolecf_io_handle_t *io_handle         = NULL;
+	libolecf_item_t *item                   = NULL;
+	size32_t sector_size                    = 0;
+	uint16_t major_version                  = 0;
+	uint16_t minor_version                  = 0;
+	int ascii_codepage                      = 0;
+	int number_of_blocks                    = 0;
+	int result                              = 0;
+	int value_index                         = 0;
+
+	result = libolecf_file_initialize(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_file = (libolecf_internal_file_t *) file;
+
+	/* Test libolecf_file_open_read with values that are already set
+	 */
+	result = libolecf_file_open_read(
+	          NULL,
+	          NULL,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	for( value_index = 0;
+	     value_index < 5;
+	     value_index++ )
+	{
+		/* The values are not dereferenced
+		 */
+		internal_file->msat                     = ( value_index == 0 ) ? (libolecf_allocation_table_t *) 0x12345678UL : NULL;
+		internal_file->sat                      = ( value_index == 1 ) ? (libolecf_allocation_table_t *) 0x12345678UL : NULL;
+		internal_file->ssat                     = ( value_index == 2 ) ? (libolecf_allocation_table_t *) 0x12345678UL : NULL;
+		internal_file->unallocated_block_list   = ( value_index == 3 ) ? (libcdata_range_list_t *) 0x12345678UL : NULL;
+		internal_file->directory_tree_root_node = ( value_index == 4 ) ? (libcdata_tree_node_t *) 0x12345678UL : NULL;
+
+		result = libolecf_file_open_read(
+		          internal_file,
+		          NULL,
+		          &error );
+
+		internal_file->msat                     = NULL;
+		internal_file->sat                      = NULL;
+		internal_file->ssat                     = NULL;
+		internal_file->unallocated_block_list   = NULL;
+		internal_file->directory_tree_root_node = NULL;
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test the functions without an IO handle
+	 */
+	io_handle                = internal_file->io_handle;
+	internal_file->io_handle = NULL;
+
+	result = libolecf_file_signal_abort(
+	          file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_open_read(
+	          internal_file,
+	          NULL,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_sector_size(
+	          file,
+	          &sector_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_short_sector_size(
+	          file,
+	          &sector_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_ascii_codepage(
+	          file,
+	          &ascii_codepage,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_set_ascii_codepage(
+	          file,
+	          LIBOLECF_CODEPAGE_ASCII,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_format_version(
+	          file,
+	          &major_version,
+	          &minor_version,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_item_by_utf8_path(
+	          file,
+	          (uint8_t *) "",
+	          0,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_item_by_utf16_path(
+	          file,
+	          utf16_path,
+	          0,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_file->io_handle = io_handle;
+
+#if SIZEOF_SIZE_T > 4
+
+	/* Test sector sizes that exceed the maximum
+	 */
+	internal_file->io_handle->sector_size       = (size_t) UINT32_MAX + 1;
+	internal_file->io_handle->short_sector_size = (size_t) UINT32_MAX + 1;
+
+	result = libolecf_file_get_sector_size(
+	          file,
+	          &sector_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_short_sector_size(
+	          file,
+	          &sector_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#endif /* SIZEOF_SIZE_T > 4 */
+
+	OLECF_TEST_ASSERT_EQUAL_UINT32(
+	 "sector_size",
+	 sector_size,
+	 0 );
+
+	/* Test the unallocated blocks of a file without an unallocated block list
+	 */
+	number_of_blocks = 99;
+
+	result = libolecf_file_get_number_of_unallocated_blocks(
+	          file,
+	          &number_of_blocks,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "number_of_blocks",
+	 number_of_blocks,
+	 0 );
+
+	/* Test an item path that already refers to an item
+	 */
+	item = (libolecf_item_t *) 0x12345678UL;
+
+	result = libolecf_file_get_root_item(
+	          file,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_item_by_utf8_path(
+	          file,
+	          (uint8_t *) "",
+	          0,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_file_get_item_by_utf16_path(
+	          file,
+	          utf16_path,
+	          0,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INTPTR(
+	 "item",
+	 (intptr_t) item,
+	 (intptr_t) 0x12345678UL );
+
+	item = NULL;
+
+	result = libolecf_file_free(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( internal_file != NULL )
+	 && ( internal_file->io_handle == NULL ) )
+	{
+		internal_file->io_handle = io_handle;
+	}
+	if( file != NULL )
+	{
+		libolecf_file_free(
+		 &file,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -5426,6 +7120,38 @@ int main(
 	 olecf_test_file_free );
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
+
+	OLECF_TEST_RUN(
+	 "libolecf_file_open_damaged",
+	 olecf_test_file_open_damaged );
+
+	OLECF_TEST_RUN(
+	 "libolecf_file_open_failing_file_io_handle",
+	 olecf_test_file_open_failing_file_io_handle );
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+	OLECF_TEST_RUN(
+	 "libolecf_file_open_failing_memory",
+	 olecf_test_file_open_failing_memory );
+
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
+
+	OLECF_TEST_RUN(
+	 "libolecf_file_get_item_by_nested_path",
+	 olecf_test_file_get_item_by_nested_path );
+
+	OLECF_TEST_RUN(
+	 "libolecf_file_with_empty_root_storage",
+	 olecf_test_file_with_empty_root_storage );
+
+#if defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT )
+
+	OLECF_TEST_RUN(
+	 "libolecf_file_internal_values",
+	 olecf_test_file_internal_values );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
 	if( source == NULL )
 	{
 		/* No input file was specified: use the embedded OLE Compound
@@ -5643,14 +7369,10 @@ int main(
 		 olecf_test_file_get_item_by_utf8_path,
 		 file );
 
-#if defined( HAVE_WIDE_CHARACTER_TYPE )
-
 		OLECF_TEST_RUN_WITH_ARGS(
 		 "libolecf_file_get_item_by_utf16_path",
 		 olecf_test_file_get_item_by_utf16_path,
 		 file );
-
-#endif /* defined( HAVE_WIDE_CHARACTER_TYPE ) */
 
 		OLECF_TEST_RUN_WITH_ARGS(
 		 "libolecf_file_root_and_sub_items",

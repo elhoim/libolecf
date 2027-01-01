@@ -970,6 +970,412 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry functions on a file entry with missing or invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_tools_mount_file_entry_missing_values(
+     void )
+{
+	system_character_t name[ 2 ]          = { 'a', 0 };
+	uint8_t buffer[ 16 ];
+	system_character_t string[ 16 ];
+
+	libcerror_error_t *error              = NULL;
+	mount_file_entry_t *file_entry        = NULL;
+	mount_file_entry_t *sub_file_entry    = NULL;
+	mount_file_system_t *file_system      = NULL;
+	size64_t size                         = 0;
+	uint64_t time_value                   = 0;
+	uint16_t file_mode                    = 0;
+	int number_of_sub_file_entries        = 0;
+	int result                            = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          name,
+	          1,
+	          NULL,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test without an item
+	 */
+	result = mount_file_entry_get_modification_time(
+	          file_entry,
+	          &time_value,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_creation_time(
+	          file_entry,
+	          &time_value,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_file_mode(
+	          file_entry,
+	          &file_mode,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_size(
+	          file_entry,
+	          &size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = (int) mount_file_entry_read_buffer_at_offset(
+	          file_entry,
+	          buffer,
+	          16,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a string size that exceeds the maximum
+	 */
+	result = mount_file_entry_get_name(
+	          file_entry,
+	          string,
+	          (size_t) SSIZE_MAX + 1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a sub file entry and parent file entry that are already set
+	 */
+	sub_file_entry = file_entry;
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_parent_file_entry(
+	          file_entry,
+	          &sub_file_entry,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	sub_file_entry = NULL;
+
+	/* Test without a file system
+	 */
+	file_entry->file_system = NULL;
+
+	result = mount_file_entry_get_access_time(
+	          file_entry,
+	          &time_value,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_get_inode_change_time(
+	          file_entry,
+	          &time_value,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	file_entry->file_system = file_system;
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+	/* Test mount_file_entry_get_name with memcpy failing
+	 */
+	olecf_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_get_name(
+	          file_entry,
+	          string,
+	          16,
+	          &error );
+
+	if( olecf_test_memcpy_attempts_before_fail != -1 )
+	{
+		olecf_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+	/* Test mount_file_entry_initialize with memcpy failing
+	 */
+	olecf_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_initialize(
+	          &sub_file_entry,
+	          file_system,
+	          name,
+	          1,
+	          NULL,
+	          &error );
+
+	if( olecf_test_memcpy_attempts_before_fail != -1 )
+	{
+		olecf_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NULL(
+		 "sub_file_entry",
+		 sub_file_entry );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+	if( sub_file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &sub_file_entry,
+		 NULL );
+	}
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
+
+	/* Test without a name
+	 */
+	memory_free(
+	 file_entry->name );
+
+	file_entry->name      = NULL;
+	file_entry->name_size = 0;
+
+	result = mount_file_entry_get_name(
+	          file_entry,
+	          string,
+	          16,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -988,6 +1394,10 @@ int main(
 	OLECF_TEST_RUN(
 	 "mount_file_entry_functions",
 	 olecf_test_tools_mount_file_entry_functions );
+
+	OLECF_TEST_RUN(
+	 "mount_file_entry_missing_values",
+	 olecf_test_tools_mount_file_entry_missing_values );
 
 	return( EXIT_SUCCESS );
 

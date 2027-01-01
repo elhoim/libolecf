@@ -18,6 +18,7 @@ AM_CPPFLAGS = \
 	@LIBFOLE_CPPFLAGS@ \
 	@LIBFVALUE_CPPFLAGS@ \
 	@LIBFWPS_CPPFLAGS@ \
+	@LIBFUSE_CPPFLAGS@ \
 	@PTHREAD_CPPFLAGS@ \
 	@LIBOLECF_DLL_IMPORT@
 
@@ -61,9 +62,11 @@ check_PROGRAMS = \
 	olecf_test_tools_log_handle \
 	olecf_test_tools_mount_file_entry \
 	olecf_test_tools_mount_file_system \
+	olecf_test_tools_mount_fuse \
 	olecf_test_tools_mount_handle \
 	olecf_test_tools_mount_path_string \
 	olecf_test_tools_output \
+	olecf_test_tools_programs \
 	olecf_test_tools_signal
 
 olecf_test_allocation_table_SOURCES = \
@@ -440,6 +443,7 @@ olecf_test_stream_LDADD = \
 	@PTHREAD_LIBADD@
 
 olecf_test_support_SOURCES = \
+	olecf_test_data.c olecf_test_data.h \
 	olecf_test_functions.c olecf_test_functions.h \
 	olecf_test_getopt.c olecf_test_getopt.h \
 	olecf_test_libbfio.h \
@@ -469,6 +473,7 @@ olecf_test_tools_export_handle_SOURCES = \
 	../olecftools/export_handle.c ../olecftools/export_handle.h \
 	../olecftools/log_handle.c ../olecftools/log_handle.h \
 	olecf_test_data.c olecf_test_data.h \
+	olecf_test_function_hooks.c olecf_test_function_hooks.h \
 	olecf_test_libcerror.h \
 	olecf_test_libolecf.h \
 	olecf_test_macros.h \
@@ -500,6 +505,7 @@ olecf_test_tools_getopt_LDADD = \
 olecf_test_tools_info_handle_SOURCES = \
 	../olecftools/info_handle.c ../olecftools/info_handle.h \
 	olecf_test_data.c olecf_test_data.h \
+	olecf_test_function_hooks.c olecf_test_function_hooks.h \
 	olecf_test_libcerror.h \
 	olecf_test_libolecf.h \
 	olecf_test_macros.h \
@@ -518,6 +524,7 @@ olecf_test_tools_info_handle_LDADD = \
 
 olecf_test_tools_log_handle_SOURCES = \
 	../olecftools/log_handle.c ../olecftools/log_handle.h \
+	olecf_test_function_hooks.c olecf_test_function_hooks.h \
 	olecf_test_libcerror.h \
 	olecf_test_macros.h \
 	olecf_test_memory.c olecf_test_memory.h \
@@ -563,6 +570,7 @@ olecf_test_tools_mount_file_system_SOURCES = \
 	../olecftools/mount_file_system.c ../olecftools/mount_file_system.h \
 	../olecftools/mount_path_string.c ../olecftools/mount_path_string.h \
 	olecf_test_data.c olecf_test_data.h \
+	olecf_test_function_hooks.c olecf_test_function_hooks.h \
 	olecf_test_functions.c olecf_test_functions.h \
 	olecf_test_libbfio.h \
 	olecf_test_libcerror.h \
@@ -590,12 +598,36 @@ olecf_test_tools_mount_file_system_LDADD = \
 	@LIBCERROR_LIBADD@ \
 	@PTHREAD_LIBADD@
 
+olecf_test_tools_mount_fuse_SOURCES = \
+	../olecftools/mount_file_entry.c ../olecftools/mount_file_entry.h \
+	../olecftools/mount_file_system.c ../olecftools/mount_file_system.h \
+	../olecftools/mount_fuse.c ../olecftools/mount_fuse.h \
+	../olecftools/mount_handle.c ../olecftools/mount_handle.h \
+	../olecftools/mount_path_string.c ../olecftools/mount_path_string.h \
+	olecf_test_data.c olecf_test_data.h \
+	olecf_test_function_hooks.c olecf_test_function_hooks.h \
+	olecf_test_libcerror.h \
+	olecf_test_libolecf.h \
+	olecf_test_macros.h \
+	olecf_test_memory.c olecf_test_memory.h \
+	olecf_test_tools_mount_fuse.c \
+	olecf_test_unused.h
+
+olecf_test_tools_mount_fuse_LDADD = \
+	@LIBFUSE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	../libolecf/libolecf.la \
+	@LIBCERROR_LIBADD@
+
 olecf_test_tools_mount_handle_SOURCES = \
 	../olecftools/mount_file_entry.c ../olecftools/mount_file_entry.h \
 	../olecftools/mount_file_system.c ../olecftools/mount_file_system.h \
 	../olecftools/mount_handle.c ../olecftools/mount_handle.h \
 	../olecftools/mount_path_string.c ../olecftools/mount_path_string.h \
 	olecf_test_data.c olecf_test_data.h \
+	olecf_test_function_hooks.c olecf_test_function_hooks.h \
 	olecf_test_libcerror.h \
 	olecf_test_libcpath.h \
 	olecf_test_libolecf.h \
@@ -626,12 +658,47 @@ olecf_test_tools_mount_path_string_LDADD = \
 
 olecf_test_tools_output_SOURCES = \
 	../olecftools/olecftools_output.c ../olecftools/olecftools_output.h \
+	olecf_test_function_hooks.c olecf_test_function_hooks.h \
 	olecf_test_libcerror.h \
 	olecf_test_macros.h \
 	olecf_test_tools_output.c \
 	olecf_test_unused.h
 
 olecf_test_tools_output_LDADD = \
+	../libolecf/libolecf.la \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@
+
+olecf_test_tools_programs_SOURCES = \
+	../olecftools/export_handle.c ../olecftools/export_handle.h \
+	../olecftools/info_handle.c ../olecftools/info_handle.h \
+	../olecftools/log_handle.c ../olecftools/log_handle.h \
+	../olecftools/mount_file_entry.c ../olecftools/mount_file_entry.h \
+	../olecftools/mount_file_system.c ../olecftools/mount_file_system.h \
+	../olecftools/mount_fuse.c ../olecftools/mount_fuse.h \
+	../olecftools/mount_handle.c ../olecftools/mount_handle.h \
+	../olecftools/mount_path_string.c ../olecftools/mount_path_string.h \
+	../olecftools/olecftools_getopt.c ../olecftools/olecftools_getopt.h \
+	../olecftools/olecftools_output.c ../olecftools/olecftools_output.h \
+	../olecftools/olecftools_signal.c ../olecftools/olecftools_signal.h \
+	olecf_test_data.c olecf_test_data.h \
+	olecf_test_function_hooks.c olecf_test_function_hooks.h \
+	olecf_test_libolecf.h \
+	olecf_test_macros.h \
+	olecf_test_memory.c olecf_test_memory.h \
+	olecf_test_tools_programs.c \
+	olecf_test_unused.h
+
+olecf_test_tools_programs_LDADD = \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBFOLE_LIBADD@ \
+	@LIBFGUID_LIBADD@ \
+	@LIBFDATETIME_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
 	../libolecf/libolecf.la \
 	@LIBCERROR_LIBADD@ \
 	@LIBINTL@

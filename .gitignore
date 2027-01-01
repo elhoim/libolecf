@@ -165,9 +165,11 @@ stamp-h[1-9]
 /tests/olecf_test_tools_log_handle
 /tests/olecf_test_tools_mount_file_entry
 /tests/olecf_test_tools_mount_file_system
+/tests/olecf_test_tools_mount_fuse
 /tests/olecf_test_tools_mount_handle
 /tests/olecf_test_tools_mount_path_string
 /tests/olecf_test_tools_output
+/tests/olecf_test_tools_programs
 /tests/olecf_test_tools_signal
 /tests/package.m4
 /tests/test_inputs_*.at

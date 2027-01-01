@@ -33,6 +33,7 @@
 #include <stdlib.h>
 #endif
 
+#include "olecf_test_function_hooks.h"
 #include "olecf_test_libcerror.h"
 #include "olecf_test_macros.h"
 #include "olecf_test_unused.h"
@@ -60,6 +61,24 @@ int olecf_test_tools_output_initialize(
 	OLECF_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+	/* Test an unsupported standard IO mode
+	 */
+	result = olecftools_output_initialize(
+	          -1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
 
 	return( 1 );
 
@@ -176,6 +195,59 @@ int olecf_test_tools_output_detailed_version_fprint(
 	return( 1 );
 }
 
+#if defined( OLECF_TEST_FUNCTION_HOOKS )
+
+/* Tests the olecftools_output_initialize function with setvbuf failing on stdin, stdout and stderr
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_tools_output_initialize_failing(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		olecf_test_setvbuf_attempts_before_fail = test_number;
+
+		result = olecftools_output_initialize(
+		          _IONBF,
+		          &error );
+
+		if( olecf_test_setvbuf_attempts_before_fail != -1 )
+		{
+			olecf_test_setvbuf_attempts_before_fail = -1;
+		}
+		else
+		{
+			OLECF_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			OLECF_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+		}
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( OLECF_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -206,6 +278,14 @@ int main(
 	OLECF_TEST_RUN(
 	 "olecftools_output_detailed_version_fprint",
 	 olecf_test_tools_output_detailed_version_fprint )
+
+#if defined( OLECF_TEST_FUNCTION_HOOKS )
+
+	OLECF_TEST_RUN(
+	 "olecftools_output_initialize_failing",
+	 olecf_test_tools_output_initialize_failing );
+
+#endif /* defined( OLECF_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 

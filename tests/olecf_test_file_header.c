@@ -911,6 +911,108 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+/* Tests the libolecf_file_header_read_data function with realloc failing when the MSAT is resized
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_file_header_read_data_failing_realloc(
+     void )
+{
+	libcerror_error_t *error             = NULL;
+	libolecf_allocation_table_t *msat    = NULL;
+	libolecf_file_header_t *file_header  = NULL;
+	int result                           = 0;
+
+	result = libolecf_file_header_initialize(
+	          &file_header,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_allocation_table_initialize(
+	          &msat,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	olecf_test_realloc_attempts_before_fail = 0;
+
+	result = libolecf_file_header_read_data(
+	          file_header,
+	          olecf_test_file_header_data1,
+	          512,
+	          msat,
+	          &error );
+
+	if( olecf_test_realloc_attempts_before_fail != -1 )
+	{
+		olecf_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_allocation_table_free(
+	          &msat,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_header_free(
+	          &file_header,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( msat != NULL )
+	{
+		libolecf_allocation_table_free(
+		 &msat,
+		 NULL );
+	}
+	if( file_header != NULL )
+	{
+		libolecf_file_header_free(
+		 &file_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
 
 /* The main program
@@ -945,6 +1047,14 @@ int main(
 	OLECF_TEST_RUN(
 	 "libolecf_file_header_read_file_io_handle",
 	 olecf_test_file_header_read_file_io_handle );
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+	OLECF_TEST_RUN(
+	 "libolecf_file_header_read_data_failing_realloc",
+	 olecf_test_file_header_read_data_failing_realloc );
+
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
 

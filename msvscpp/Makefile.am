@@ -39,9 +39,11 @@ MSVSCPP_FILES = \
 	olecf_test_tools_log_handle/olecf_test_tools_log_handle.vcproj \
 	olecf_test_tools_mount_file_entry/olecf_test_tools_mount_file_entry.vcproj \
 	olecf_test_tools_mount_file_system/olecf_test_tools_mount_file_system.vcproj \
+	olecf_test_tools_mount_fuse/olecf_test_tools_mount_fuse.vcproj \
 	olecf_test_tools_mount_handle/olecf_test_tools_mount_handle.vcproj \
 	olecf_test_tools_mount_path_string/olecf_test_tools_mount_path_string.vcproj \
 	olecf_test_tools_output/olecf_test_tools_output.vcproj \
+	olecf_test_tools_programs/olecf_test_tools_programs.vcproj \
 	olecf_test_tools_signal/olecf_test_tools_signal.vcproj \
 	olecfexport/olecfexport.vcproj \
 	olecfinfo/olecfinfo.vcproj \

@@ -119,6 +119,75 @@ AT_TEST_HELPER_FN(
   return $STATUS
   ])
 
+AT_TEST_HELPER_FN(
+  [write_test_file],
+  [path],
+  [Writes a small OLE Compound File with a single empty stream named S],
+  [write_zeros() {
+    dd if=/dev/zero bs=1 count="$[]1" 2>/dev/null
+  }
+  write_ones() {
+    write_zeros "$[]1" | tr '\000' '\377'
+  }
+  {
+    # File header: signature, class identifier and format version
+    printf '\320\317\021\340\241\261\032\341'
+    write_zeros 16
+    printf '\076\000\003\000\376\377\011\000\006\000'
+    write_zeros 10
+    # 1 SAT sector, directory in sector 1, no SSAT and MSAT sectors
+    printf '\001\000\000\000\001\000\000\000\000\000\000\000\000\020\000\000'
+    printf '\376\377\377\377\000\000\000\000\376\377\377\377\000\000\000\000'
+    printf '\000\000\000\000'
+    write_ones 432
+    # Sector 0: SAT
+    printf '\375\377\377\377\376\377\377\377'
+    write_ones 504
+    # Sector 1: directory entry 0, the root storage
+    printf 'R\000o\000o\000t\000 \000E\000n\000t\000r\000y\000'
+    write_zeros 44
+    printf '\026\000\005\001'
+    write_ones 8
+    printf '\001\000\000\000'
+    write_zeros 36
+    printf '\376\377\377\377'
+    write_zeros 8
+    # Directory entry 1, the stream
+    printf 'S\000'
+    write_zeros 62
+    printf '\004\000\002\001'
+    write_ones 12
+    write_zeros 36
+    printf '\376\377\377\377'
+    write_zeros 8
+    # Directory entries 2 and 3 are empty
+    write_zeros 256
+  } > "$[]1"
+  ])
+
+dnl Runs a olecftool on a generated file and checks the exit status
+dnl Arguments:
+dnl   tool_name
+dnl   arguments
+dnl   expected exit status
+m4_define([RUN_TEST_OLECFTOOL_ON_GENERATED_FILE],
+  [AT_SETUP([$1 $2 on generated file])
+
+  AT_SKIP_IF(
+    [test -n "${SKIP_TOOLS_TESTS}"])
+
+  AT_CHECK(
+    [ath_fn_write_test_file test.olecf])
+
+  AT_CHECK(
+    [ath_fn_run_olecftools_binary $1 $2],
+    [$3],
+    [ignore],
+    [ignore])
+
+  AT_CLEANUP
+  ])
+
 dnl Runs a olecftool and compares resulting files against a reference
 dnl Arguments:
 dnl   tool_name
@@ -282,7 +351,103 @@ SETUP_HELPER_FUNCTIONS
 
 RUN_TEST_BINARIES(
   [SKIP_TOOLS_TESTS],
-  [tools_export_handle tools_getopt tools_info_handle tools_log_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_mount_path_string tools_output tools_signal])
+  [tools_export_handle tools_getopt tools_info_handle tools_log_handle tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_mount_path_string tools_output tools_programs tools_signal])
+
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfinfo], [-h], [0])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfinfo], [-V], [0])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfinfo], [-Z test.olecf], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfinfo], [], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfinfo], [nonexistent.olecf], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfexport], [-h], [0])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfexport], [-V], [0])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfexport], [-Z test.olecf], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfexport], [], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfexport], [nonexistent.olecf], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfexport], [-l nonexistent/log.txt test.olecf], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-h], [0])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-V], [0])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-Z], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [test.olecf], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [nonexistent.olecf mountpoint], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-c invalid-codepage test.olecf nonexistent/mountpoint], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-X allow_other test.olecf nonexistent/mountpoint], [1])
+
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-v nonexistent.olecf mountpoint], [1])
+RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfexport], [./test.olecf], [0])
+
+AT_SETUP([olecfinfo prints the items of a generated file])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK(
+  [ath_fn_write_test_file test.olecf])
+
+AT_CHECK(
+  [ath_fn_run_olecftools_binary olecfinfo -a -v -c ascii test.olecf > output.txt],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [grep "Version.*: 3\.62" output.txt && grep "Sector size.*: 512" output.txt && grep "Root Entry" output.txt && grep "^  S (0 bytes)" output.txt],
+  [0],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_olecftools_binary olecfinfo -c invalid-codepage test.olecf],
+  [0],
+  [ignore],
+  [stderr])
+
+AT_CHECK(
+  [grep "Unsupported ASCII codepage" stderr],
+  [0],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([olecfexport exports the items of a generated file])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK(
+  [ath_fn_write_test_file test.olecf])
+
+AT_CHECK(
+  [ath_fn_run_olecftools_binary olecfexport -v -c invalid-codepage -l export.log -t target test.olecf],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [test -f target.export/S/StreamData.bin && test ! -s target.export/S/StreamData.bin && test -s export.log])
+
+dnl An existing export directory is not overwritten
+AT_CHECK(
+  [ath_fn_run_olecftools_binary olecfexport -t target test.olecf],
+  [1],
+  [ignore],
+  [stderr])
+
+AT_CHECK(
+  [grep "already exists" stderr],
+  [0],
+  [ignore])
+
+dnl The default target is the name of the source file
+AT_CHECK(
+  [ath_fn_run_olecftools_binary olecfexport test.olecf],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [test -f test.olecf.export/S/StreamData.bin])
+
+AT_CLEANUP
 
 RUN_TEST_OLECFTOOL_AND_COMPARE_STDOUT(
   [olecfinfo],
@@ -527,5 +692,70 @@ AT_CHECK(
   [1],
   [ignore],
   [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([olecfexport continues when a stream cannot be read])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK(
+  [ath_fn_write_test_file test.olecf])
+
+dnl Set the size of the stream, which has no sector chain, to 100 bytes
+AT_CHECK(
+  [printf '\144' | dd of=test.olecf bs=1 seek=1272 conv=notrunc],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_olecftools_binary olecfexport -v -t target test.olecf > output.txt],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [grep "Unable to export item 1 out of 1" output.txt],
+  [0],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([olecftools on a generated file with an empty root storage])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK(
+  [ath_fn_write_test_file test.olecf])
+
+dnl Set the sub directory identifier of the root storage to unused
+AT_CHECK(
+  [printf '\377\377\377\377' | dd of=test.olecf bs=1 seek=1100 conv=notrunc],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_olecftools_binary olecfinfo test.olecf > output.txt],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [grep "Root Entry" output.txt],
+  [1],
+  [ignore])
+
+AT_CHECK(
+  [ath_fn_run_olecftools_binary olecfexport -t target test.olecf],
+  [0],
+  [ignore],
+  [ignore])
+
+AT_CHECK(
+  [test ! -d target.export/S])
 
 AT_CLEANUP

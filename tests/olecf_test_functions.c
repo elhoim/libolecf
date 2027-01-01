@@ -30,10 +30,12 @@
 #include <stdlib.h>
 #endif
 
+#include "olecf_test_functions.h"
 #include "olecf_test_libbfio.h"
 #include "olecf_test_libcerror.h"
 #include "olecf_test_libclocale.h"
 #include "olecf_test_libuna.h"
+#include "olecf_test_unused.h"
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -560,3 +562,195 @@ int olecf_test_close_file_io_handle(
 	return( result );
 }
 
+/* Opens the fake IO handle
+ * Returns 1 if successful or -1 on error
+ */
+static int olecf_test_fake_io_handle_open(
+        intptr_t *io_handle,
+        int access_flags OLECF_TEST_ATTRIBUTE_UNUSED,
+        libcerror_error_t **error OLECF_TEST_ATTRIBUTE_UNUSED )
+{
+	olecf_test_fake_io_handle_t *fake_io_handle = (olecf_test_fake_io_handle_t *) io_handle;
+
+	OLECF_TEST_UNREFERENCED_PARAMETER( access_flags )
+	OLECF_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( fake_io_handle->fail_open != 0 )
+	{
+		return( -1 );
+	}
+	fake_io_handle->is_open = 1;
+
+	return( 1 );
+}
+
+/* Closes the fake IO handle
+ * Returns 0 if successful or -1 on error
+ */
+static int olecf_test_fake_io_handle_close(
+        intptr_t *io_handle,
+        libcerror_error_t **error OLECF_TEST_ATTRIBUTE_UNUSED )
+{
+	olecf_test_fake_io_handle_t *fake_io_handle = (olecf_test_fake_io_handle_t *) io_handle;
+
+	OLECF_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( fake_io_handle->fail_close != 0 )
+	{
+		return( -1 );
+	}
+	fake_io_handle->is_open = 0;
+
+	return( 0 );
+}
+
+/* Reads from the fake IO handle
+ * Returns the number of bytes read or -1 on error
+ */
+static ssize_t olecf_test_fake_io_handle_read(
+        intptr_t *io_handle,
+        uint8_t *buffer,
+        size_t size,
+        libcerror_error_t **error OLECF_TEST_ATTRIBUTE_UNUSED )
+{
+	olecf_test_fake_io_handle_t *fake_io_handle = (olecf_test_fake_io_handle_t *) io_handle;
+	size_t buffer_offset                        = 0;
+
+	OLECF_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( fake_io_handle->number_of_reads_before_fail == 0 )
+	{
+		return( -1 );
+	}
+	if( fake_io_handle->number_of_reads_before_fail > 0 )
+	{
+		fake_io_handle->number_of_reads_before_fail--;
+	}
+	for( buffer_offset = 0;
+	     buffer_offset < size;
+	     buffer_offset++ )
+	{
+		if( (size64_t) fake_io_handle->offset >= fake_io_handle->size )
+		{
+			break;
+		}
+		if( (size64_t) fake_io_handle->offset < (size64_t) fake_io_handle->data_size )
+		{
+			buffer[ buffer_offset ] = fake_io_handle->data[ fake_io_handle->offset ];
+		}
+		else
+		{
+			buffer[ buffer_offset ] = 0;
+		}
+		fake_io_handle->offset++;
+	}
+	return( (ssize_t) buffer_offset );
+}
+
+/* Seeks an offset in the fake IO handle
+ * Returns the offset if successful or -1 on error
+ */
+static off64_t olecf_test_fake_io_handle_seek_offset(
+        intptr_t *io_handle,
+        off64_t offset,
+        int whence,
+        libcerror_error_t **error OLECF_TEST_ATTRIBUTE_UNUSED )
+{
+	olecf_test_fake_io_handle_t *fake_io_handle = (olecf_test_fake_io_handle_t *) io_handle;
+
+	OLECF_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( whence == SEEK_CUR )
+	{
+		offset += fake_io_handle->offset;
+	}
+	else if( whence == SEEK_END )
+	{
+		offset += (off64_t) fake_io_handle->size;
+	}
+	if( offset < 0 )
+	{
+		return( -1 );
+	}
+	fake_io_handle->offset = offset;
+
+	return( offset );
+}
+
+/* Determines if the fake IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+static int olecf_test_fake_io_handle_is_open(
+        intptr_t *io_handle,
+        libcerror_error_t **error OLECF_TEST_ATTRIBUTE_UNUSED )
+{
+	olecf_test_fake_io_handle_t *fake_io_handle = (olecf_test_fake_io_handle_t *) io_handle;
+
+	OLECF_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( fake_io_handle->fail_is_open != 0 )
+	{
+		return( -1 );
+	}
+	return( fake_io_handle->is_open );
+}
+
+/* Retrieves the size of the fake IO handle
+ * Returns 1 if successful or -1 on error
+ */
+static int olecf_test_fake_io_handle_get_size(
+        intptr_t *io_handle,
+        size64_t *size,
+        libcerror_error_t **error OLECF_TEST_ATTRIBUTE_UNUSED )
+{
+	olecf_test_fake_io_handle_t *fake_io_handle = (olecf_test_fake_io_handle_t *) io_handle;
+
+	OLECF_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( fake_io_handle->fail_get_size != 0 )
+	{
+		return( -1 );
+	}
+	*size = fake_io_handle->size;
+
+	return( 1 );
+}
+
+/* Creates a file IO handle of which the individual functions can be made to fail
+ * The IO handle is owned by the caller and must remain valid while the file IO handle is used
+ * Returns 1 if successful or -1 on error
+ */
+int olecf_test_fake_file_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     olecf_test_fake_io_handle_t *io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error )
+{
+	io_handle->data                        = data;
+	io_handle->data_size                   = data_size;
+	io_handle->size                        = (size64_t) data_size;
+	io_handle->offset                      = 0;
+	io_handle->number_of_reads_before_fail = -1;
+	io_handle->is_open                     = 0;
+	io_handle->fail_open                   = 0;
+	io_handle->fail_close                  = 0;
+	io_handle->fail_is_open                = 0;
+	io_handle->fail_get_size               = 0;
+
+	return( libbfio_handle_initialize(
+	         file_io_handle,
+	         (intptr_t *) io_handle,
+	         NULL,
+	         NULL,
+	         &olecf_test_fake_io_handle_open,
+	         &olecf_test_fake_io_handle_close,
+	         &olecf_test_fake_io_handle_read,
+	         NULL,
+	         &olecf_test_fake_io_handle_seek_offset,
+	         NULL,
+	         &olecf_test_fake_io_handle_is_open,
+	         &olecf_test_fake_io_handle_get_size,
+	         0,
+	         error ) );
+}
