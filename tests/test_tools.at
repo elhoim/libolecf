@@ -374,7 +374,32 @@ RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-c invalid-codepage test.ole
 RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-X allow_other test.olecf nonexistent/mountpoint], [1])
 
 RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfmount], [-v nonexistent.olecf mountpoint], [1])
-RUN_TEST_OLECFTOOL_ON_GENERATED_FILE([olecfexport], [./test.olecf], [0])
+
+AT_SETUP([olecfexport on generated file in the current directory])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+AT_CHECK(
+  [ath_fn_write_test_file test.olecf])
+
+dnl The tools only support the path separator of the platform they are built for
+AT_CHECK(
+  [if test "${USE_MINGW}" = "yes" || test "${USE_WINAPI}" = "yes"; then
+    TEST_FILE='.\test.olecf'
+  else
+    TEST_FILE='./test.olecf'
+  fi
+  ath_fn_run_olecftools_binary olecfexport "${TEST_FILE}"],
+  [0],
+  [ignore],
+  [ignore])
+
+dnl The default target is the name of the source file without its directory
+AT_CHECK(
+  [test -f test.olecf.export/S/StreamData.bin])
+
+AT_CLEANUP
 
 AT_SETUP([olecfinfo prints the items of a generated file])
 
