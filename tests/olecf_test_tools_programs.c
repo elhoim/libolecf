@@ -24,9 +24,9 @@
 #include <memory.h>
 #include <types.h>
 
-#if defined( HAVE_FCNTL_H )
+/* Note that HAVE_FCNTL_H is not defined when libcfile is used as a shared library
+ */
 #include <fcntl.h>
-#endif
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
 #include <stdlib.h>
@@ -47,7 +47,7 @@
 
 /* The main functions of the tools are tested by including their source with the main function renamed
  */
-#if defined( __GNUC__ ) && !defined( WINAPI ) && !defined( __CYGWIN__ ) && !defined( __APPLE__ ) && !defined( LIBOLECF_DLL_IMPORT )
+#if defined( __GNUC__ ) && !defined( WINAPI ) && !defined( __MINGW32__ ) && !defined( __CYGWIN__ ) && !defined( __APPLE__ ) && !defined( LIBOLECF_DLL_IMPORT )
 #define HAVE_OLECF_TEST_TOOLS_PROGRAMS	1
 
 /* olecfmount can only be tested without FUSE 2, for which no test replacement functions exist
@@ -249,7 +249,7 @@ static void olecf_test_fuse_destroy(
 
 #endif /* defined( HAVE_OLECF_TEST_TOOLS_PROGRAMS_OLECFMOUNT ) */
 
-#endif /* defined( __GNUC__ ) && !defined( WINAPI ) && !defined( __CYGWIN__ ) && !defined( __APPLE__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
+#endif /* defined( __GNUC__ ) && !defined( WINAPI ) && !defined( __MINGW32__ ) && !defined( __CYGWIN__ ) && !defined( __APPLE__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
 
 #if !defined( HAVE_OLECF_TEST_TOOLS_PROGRAMS_OLECFMOUNT )
 

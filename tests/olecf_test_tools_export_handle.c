@@ -25,9 +25,9 @@
 #include <system_string.h>
 #include <types.h>
 
-#if defined( HAVE_FCNTL_H )
+/* Note that HAVE_FCNTL_H is not defined when libcfile is used as a shared library
+ */
 #include <fcntl.h>
-#endif
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
 #include <stdlib.h>
@@ -1219,6 +1219,10 @@ int olecf_test_tools_export_handle_export_errors(
 	 result,
 	 1 );
 
+	/* The stat function of MinGW reports that a path that is too long does not exist
+	 */
+#if !defined( __MINGW32__ )
+
 	result = export_handle_create_items_export_path(
 	          export_handle,
 	          &error );
@@ -1234,6 +1238,8 @@ int olecf_test_tools_export_handle_export_errors(
 
 	libcerror_error_free(
 	 &error );
+
+#endif /* !defined( __MINGW32__ ) */
 
 	result = export_handle_export_item(
 	          export_handle,
