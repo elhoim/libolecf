@@ -1860,3 +1860,121 @@ int olecf_test_data_write_property_info_file(
 	}
 	return( 1 );
 }
+
+/* Generates a little-endian OLECF file image in memory of which the SummaryInformation
+ * stream contains the specified data, padded with 0-byte values to 1024 bytes
+ * Returns a newly allocated buffer if successful or NULL on error
+ */
+uint8_t *olecf_test_data_generate_file_with_property_set_stream(
+          size_t *data_size,
+          const uint8_t *stream_data,
+          size_t stream_data_size )
+{
+	uint8_t *data = NULL;
+
+	if( ( stream_data == NULL )
+	 || ( stream_data_size > 1024 ) )
+	{
+		return( NULL );
+	}
+	data = olecf_test_data_generate_file(
+	        data_size,
+	        LIBOLECF_ENDIAN_LITTLE );
+
+	if( data == NULL )
+	{
+		return( NULL );
+	}
+	/* Sectors 5 and 6 contain the SummaryInformation stream
+	 */
+	if( memory_set(
+	     &( data[ 512 + ( 5 * 512 ) ] ),
+	     0,
+	     1024 ) == NULL )
+	{
+		memory_free(
+		 data );
+
+		return( NULL );
+	}
+	if( memory_copy(
+	     &( data[ 512 + ( 5 * 512 ) ] ),
+	     stream_data,
+	     stream_data_size ) == NULL )
+	{
+		memory_free(
+		 data );
+
+		return( NULL );
+	}
+	return( data );
+}
+
+/* Writes a little-endian synthetic OLECF file, of which the data at a specific offset
+ * is replaced, to disk
+ * Returns 1 if successful or -1 on error
+ */
+int olecf_test_data_write_patched_file(
+     const char *filename,
+     size_t offset,
+     const uint8_t *data,
+     size_t data_size )
+{
+	FILE *file_stream  = NULL;
+	uint8_t *file_data = NULL;
+	size_t file_size   = 0;
+	size_t write_size  = 0;
+
+	if( ( filename == NULL )
+	 || ( data == NULL ) )
+	{
+		return( -1 );
+	}
+	file_data = olecf_test_data_generate_file(
+	             &file_size,
+	             LIBOLECF_ENDIAN_LITTLE );
+
+	if( file_data == NULL )
+	{
+		return( -1 );
+	}
+	if( ( offset > file_size )
+	 || ( data_size > ( file_size - offset ) )
+	 || ( memory_copy(
+	       &( file_data[ offset ] ),
+	       data,
+	       data_size ) == NULL ) )
+	{
+		memory_free(
+		 file_data );
+
+		return( -1 );
+	}
+	file_stream = file_stream_open(
+	               filename,
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	if( file_stream == NULL )
+	{
+		memory_free(
+		 file_data );
+
+		return( -1 );
+	}
+	write_size = file_stream_write(
+	              file_stream,
+	              file_data,
+	              file_size );
+
+	file_stream_close(
+	 file_stream );
+
+	memory_free(
+	 file_data );
+
+	if( write_size != file_size )
+	{
+		return( -1 );
+	}
+	return( 1 );
+}

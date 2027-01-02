@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #endif
 
+#include "olecf_test_function_hooks.h"
 #include "olecf_test_libcerror.h"
 #include "olecf_test_macros.h"
 #include "olecf_test_memory.h"
@@ -400,6 +401,95 @@ on_error:
 	return( 0 );
 }
 
+#if defined( OLECF_TEST_FUNCTION_HOOKS )
+
+/* Tests the log_handle_close function with fclose failing
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_tools_log_handle_close_failing(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	log_handle_t *log_handle = NULL;
+	int result               = 0;
+
+	result = log_handle_initialize(
+	          &log_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = log_handle_open(
+	          log_handle,
+	          _SYSTEM_STRING( "log_handle_close_test.log" ),
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	olecf_test_fclose_attempts_before_fail = 0;
+
+	result = log_handle_close(
+	          log_handle,
+	          &error );
+
+	if( olecf_test_fclose_attempts_before_fail != -1 )
+	{
+		olecf_test_fclose_attempts_before_fail = -1;
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+	result = log_handle_free(
+	          &log_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	(void) remove(
+	        "log_handle_close_test.log" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( log_handle != NULL )
+	{
+		log_handle_free(
+		 &log_handle,
+		 NULL );
+	}
+	(void) remove(
+	        "log_handle_close_test.log" );
+
+	return( 0 );
+}
+
+#endif /* defined( OLECF_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -422,6 +512,14 @@ int main(
 	OLECF_TEST_RUN(
 	 "log_handle_open_close_printf",
 	 olecf_test_tools_log_handle_open_close_printf );
+
+#if defined( OLECF_TEST_FUNCTION_HOOKS )
+
+	OLECF_TEST_RUN(
+	 "log_handle_close_failing",
+	 olecf_test_tools_log_handle_close_failing );
+
+#endif /* defined( OLECF_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 

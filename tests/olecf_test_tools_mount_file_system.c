@@ -30,6 +30,7 @@
 #endif
 
 #include "olecf_test_data.h"
+#include "olecf_test_function_hooks.h"
 #include "olecf_test_functions.h"
 #include "olecf_test_libbfio.h"
 #include "olecf_test_libcerror.h"
@@ -678,6 +679,67 @@ on_error:
 	return( 0 );
 }
 
+#if defined( OLECF_TEST_FUNCTION_HOOKS )
+
+/* Tests the mount_file_system_initialize function with clock_gettime failing
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_tools_mount_file_system_initialize_failing_clock(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	olecf_test_clock_gettime_attempts_before_fail = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	if( olecf_test_clock_gettime_attempts_before_fail != -1 )
+	{
+		olecf_test_clock_gettime_attempts_before_fail = -1;
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( OLECF_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -700,6 +762,14 @@ int main(
 	OLECF_TEST_RUN(
 	 "mount_file_system_functions",
 	 olecf_test_tools_mount_file_system_functions );
+
+#if defined( OLECF_TEST_FUNCTION_HOOKS )
+
+	OLECF_TEST_RUN(
+	 "mount_file_system_initialize_failing_clock",
+	 olecf_test_tools_mount_file_system_initialize_failing_clock );
+
+#endif /* defined( OLECF_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 

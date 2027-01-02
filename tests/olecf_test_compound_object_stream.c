@@ -675,6 +675,331 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT )
+
+/* Tests the libolecf_compound_object_stream_read function with failing memory functions
+ * and read failures
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_compound_object_stream_read_errors(
+     void )
+{
+	/* The offsets of the ASCII clipboard data size, the ASCII reserved string size, the Unicode user type string size,
+	 * the Unicode clipboard data size and the Unicode reserved string size
+	 */
+	size_t size_offsets[ 5 ]  = { 45, 57, 69, 83, 95 };
+	uint32_t size_values[ 5 ]  = { 0x00000191UL, 0x08000001UL, 0x08000001UL, 0x00000191UL, 0x08000001UL };
+	uint8_t original_data[ 4 ] = { 0, 0, 0, 0 };
+
+	olecf_test_fake_io_handle_t fake_io_handle;
+
+	libbfio_handle_t *file_io_handle        = NULL;
+	libcerror_error_t *error                = NULL;
+	libolecf_file_t *file                   = NULL;
+	libolecf_internal_item_t *internal_item = NULL;
+	libolecf_item_t *item                   = NULL;
+	uint8_t *file_data                      = NULL;
+	size_t file_size                        = 0;
+	int read_number                         = 0;
+	int result                              = 0;
+	int size_index                          = 0;
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+	int test_number                         = 0;
+#endif
+
+	file_data = olecf_test_data_generate_file(
+	             &file_size,
+	             LIBOLECF_ENDIAN_LITTLE );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "file_data",
+	 file_data );
+
+	result = olecf_test_fake_file_io_handle_initialize(
+	          &file_io_handle,
+	          &fake_io_handle,
+	          file_data,
+	          file_size,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_initialize(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBOLECF_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_get_item_by_utf8_path(
+	          file,
+	          (uint8_t *) "\\\001CompObj",
+	          9,
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_item = (libolecf_internal_item_t *) item;
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+	/* Test with malloc failing
+	 */
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		internal_item->current_offset = 0;
+
+		olecf_test_malloc_attempts_before_fail = test_number;
+
+		result = libolecf_compound_object_stream_read(
+		          item,
+		          &error );
+
+		if( olecf_test_malloc_attempts_before_fail != -1 )
+		{
+			olecf_test_malloc_attempts_before_fail = -1;
+
+			break;
+		}
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	OLECF_TEST_ASSERT_LESS_THAN_INT(
+	 "test_number",
+	 test_number,
+	 64 );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with memcpy failing
+	 */
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		internal_item->current_offset = 0;
+
+		olecf_test_memcpy_attempts_before_fail = test_number;
+
+		result = libolecf_compound_object_stream_read(
+		          item,
+		          &error );
+
+		if( olecf_test_memcpy_attempts_before_fail != -1 )
+		{
+			olecf_test_memcpy_attempts_before_fail = -1;
+
+			break;
+		}
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	OLECF_TEST_ASSERT_LESS_THAN_INT(
+	 "test_number",
+	 test_number,
+	 64 );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
+
+	/* Test with every read of the file IO handle failing
+	 */
+	for( read_number = 0;
+	     read_number < 64;
+	     read_number++ )
+	{
+		internal_item->current_offset              = 0;
+		fake_io_handle.number_of_reads_before_fail = read_number;
+
+		result = libolecf_compound_object_stream_read(
+		          item,
+		          &error );
+
+		if( result == 1 )
+		{
+			break;
+		}
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	OLECF_TEST_ASSERT_GREATER_THAN_INT(
+	 "read_number",
+	 read_number,
+	 1 );
+
+	OLECF_TEST_ASSERT_LESS_THAN_INT(
+	 "read_number",
+	 read_number,
+	 64 );
+
+	fake_io_handle.number_of_reads_before_fail = -1;
+
+	/* Test sizes that exceed the maximum, the stream is stored in sector 10
+	 */
+	for( size_index = 0;
+	     size_index < 5;
+	     size_index++ )
+	{
+		if( memory_copy(
+		     original_data,
+		     &( file_data[ 512 + ( 10 * 512 ) + size_offsets[ size_index ] ] ),
+		     4 ) == NULL )
+		{
+			goto on_error;
+		}
+		byte_stream_copy_from_uint32_little_endian(
+		 &( file_data[ 512 + ( 10 * 512 ) + size_offsets[ size_index ] ] ),
+		 size_values[ size_index ] );
+
+		internal_item->current_offset = 0;
+
+		result = libolecf_compound_object_stream_read(
+		          item,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		if( memory_copy(
+		     &( file_data[ 512 + ( 10 * 512 ) + size_offsets[ size_index ] ] ),
+		     original_data,
+		     4 ) == NULL )
+		{
+			goto on_error;
+		}
+	}
+	result = libolecf_item_free(
+	          &item,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_file_free(
+	          &file,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_free(
+	 file_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( item != NULL )
+	{
+		libolecf_item_free(
+		 &item,
+		 NULL );
+	}
+	if( file != NULL )
+	{
+		libolecf_file_free(
+		 &file,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( file_data != NULL )
+	{
+		memory_free(
+		 file_data );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -693,6 +1018,14 @@ int main(
 	OLECF_TEST_RUN(
 	 "libolecf_compound_object_stream_read",
 	 olecf_test_compound_object_stream_read );
+
+#if defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT )
+
+	OLECF_TEST_RUN(
+	 "libolecf_compound_object_stream_read_errors",
+	 olecf_test_compound_object_stream_read_errors );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
 
 	return( EXIT_SUCCESS );
 

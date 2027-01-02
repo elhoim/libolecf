@@ -1628,6 +1628,1214 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the error cases of the libolecf_io_handle_read_msat and read_directory_entries functions
+ * and the handling of the sector identifiers in read_ssat
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_io_handle_read_tables_errors(
+     void )
+{
+	uint8_t data[ 1536 ];
+
+	olecf_test_fake_io_handle_t fake_io_handle;
+
+	libbfio_handle_t *file_io_handle  = NULL;
+	libcdata_list_t *directory_list   = NULL;
+	libcerror_error_t *error          = NULL;
+	libolecf_allocation_table_t *msat = NULL;
+	libolecf_allocation_table_t *sat  = NULL;
+	libolecf_allocation_table_t *ssat = NULL;
+	libolecf_io_handle_t *io_handle   = NULL;
+	void *memset_result               = NULL;
+	int number_of_entries             = 0;
+	int result                        = 0;
+
+	/* Sector 0 (offset 512) contains a MSAT sector of which the next MSAT sector is itself
+	 * Sector 1 (offset 1024) contains a directory entry with an invalid name size
+	 */
+	memset_result = memory_set(
+	                 data,
+	                 0,
+	                 sizeof( data ) );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 512 ] ),
+	 7 );
+
+	data[ 1024 + 64 ] = 130;
+	data[ 1024 + 66 ] = LIBOLECF_ITEM_TYPE_STREAM;
+
+	result = olecf_test_fake_file_io_handle_initialize(
+	          &file_io_handle,
+	          &fake_io_handle,
+	          data,
+	          sizeof( data ),
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_handle_open(
+	          file_io_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->sector_size       = 512;
+	io_handle->short_sector_size = 64;
+	io_handle->byte_order        = LIBOLECF_ENDIAN_LITTLE;
+
+	result = libolecf_allocation_table_initialize(
+	          &msat,
+	          108,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_allocation_table_initialize(
+	          &sat,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_allocation_table_initialize(
+	          &ssat,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_list_initialize(
+	          &directory_list,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test read_msat with a MSAT that is too small
+	 */
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          0,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_allocation_table_resize(
+	          msat,
+	          109,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test read_msat without additional MSAT sectors
+	 */
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          LIBOLECF_SECTOR_IDENTIFIER_END_OF_CHAIN,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test read_msat with a missing MSAT sector identifier
+	 */
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          LIBOLECF_SECTOR_IDENTIFIER_END_OF_CHAIN,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test read_msat with a MSAT sector identifier but no number of MSAT sectors
+	 */
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          0,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "msat->number_of_sector_identifiers",
+	 msat->number_of_sector_identifiers,
+	 109 + 127 );
+
+	OLECF_TEST_ASSERT_EQUAL_UINT32(
+	 "msat->sector_identifiers[ 109 ]",
+	 msat->sector_identifiers[ 109 ],
+	 7 );
+
+	/* Test read_msat with a cyclic chain of MSAT sectors, of which at most 257 are read
+	 */
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          0,
+	          300,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test read_msat with a read failure
+	 */
+	fake_io_handle.number_of_reads_before_fail = 0;
+
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          0,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fake_io_handle.number_of_reads_before_fail = -1;
+
+#if defined( HAVE_OLECF_TEST_MEMORY )
+
+	/* Test read_msat with malloc failing, every call uses 1 more MSAT sector than the previous one
+	 * so that the MSAT needs to be resized
+	 */
+	olecf_test_malloc_attempts_before_fail = 0;
+
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          0,
+	          301,
+	          &error );
+
+	if( olecf_test_malloc_attempts_before_fail != -1 )
+	{
+		olecf_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Test read_msat with realloc failing when the MSAT is resized
+	 */
+	olecf_test_realloc_attempts_before_fail = 0;
+
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          0,
+	          302,
+	          &error );
+
+	if( olecf_test_realloc_attempts_before_fail != -1 )
+	{
+		olecf_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+	}
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( HAVE_OLECF_TEST_MEMORY ) */
+
+	/* Test read_msat with invalid sector sizes
+	 */
+	io_handle->sector_size = 0;
+
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          0,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_io_handle_read_sat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          sat,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_io_handle_read_ssat(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          ssat,
+	          0,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_list,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->sector_size = 2;
+
+	result = libolecf_io_handle_read_msat(
+	          io_handle,
+	          file_io_handle,
+	          msat,
+	          0,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test read_directory_entries with a sector size that is not a multitude of the entry size
+	 */
+	io_handle->sector_size = 500;
+
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_list,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->sector_size = 512;
+
+	/* Test read_ssat with fewer SSAT sectors than the sector chain and with an unused sector identifier
+	 */
+	result = libolecf_io_handle_read_ssat(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          ssat,
+	          0,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libolecf_io_handle_read_ssat(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          ssat,
+	          LIBOLECF_SECTOR_IDENTIFIER_UNUSED,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "ssat->number_of_sector_identifiers",
+	 ssat->number_of_sector_identifiers,
+	 128 );
+
+	OLECF_TEST_ASSERT_EQUAL_UINT32(
+	 "ssat->sector_identifiers[ 0 ]",
+	 ssat->sector_identifiers[ 0 ],
+	 0 );
+
+	/* Test read_directory_entries without a root directory sector
+	 */
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_list,
+	          LIBOLECF_SECTOR_IDENTIFIER_END_OF_CHAIN,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test read_directory_entries with an invalid directory entry
+	 */
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_list,
+	          1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libcdata_list_get_number_of_elements(
+	          directory_list,
+	          &number_of_entries,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 0 );
+
+	/* Test read_directory_entries with a read failure
+	 */
+	fake_io_handle.number_of_reads_before_fail = 0;
+
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_list,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fake_io_handle.number_of_reads_before_fail = -1;
+
+	/* Test read_directory_entries with a sector identifier that is not in the SAT
+	 */
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_list,
+	          2,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test read_directory_entries with a sector identifier that exceeds INT_MAX
+	 */
+	fake_io_handle.size = (size64_t) 1 << 42;
+
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_list,
+	          0x80000000UL,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fake_io_handle.size = (size64_t) sizeof( data );
+
+	/* Test read_directory_entries with a cyclic chain of directory sectors
+	 */
+	sat->sector_identifiers[ 0 ] = 0;
+
+	result = libolecf_io_handle_read_directory_entries(
+	          io_handle,
+	          file_io_handle,
+	          sat,
+	          directory_list,
+	          0,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Clean up
+	 */
+	result = libcdata_list_free(
+	          &directory_list,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libolecf_directory_entry_free,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_allocation_table_free(
+	          &ssat,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_allocation_table_free(
+	          &sat,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_allocation_table_free(
+	          &msat,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory_list != NULL )
+	{
+		libcdata_list_free(
+		 &directory_list,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libolecf_directory_entry_free,
+		 NULL );
+	}
+	if( ssat != NULL )
+	{
+		libolecf_allocation_table_free(
+		 &ssat,
+		 NULL );
+	}
+	if( sat != NULL )
+	{
+		libolecf_allocation_table_free(
+		 &sat,
+		 NULL );
+	}
+	if( msat != NULL )
+	{
+		libolecf_allocation_table_free(
+		 &msat,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libolecf_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+typedef struct olecf_test_io_handle_chain olecf_test_io_handle_chain_t;
+
+struct olecf_test_io_handle_chain
+{
+	/* The stream size, streams smaller than 4096 are stored in short sectors
+	 */
+	uint32_t stream_size;
+
+	/* The first sector identifier of the stream
+	 */
+	uint32_t sector_identifier;
+
+	/* The SAT and SSAT entry 0
+	 */
+	uint32_t next_sector_identifier;
+
+	/* The first sector identifier of the short sector stream
+	 */
+	uint32_t short_sector_stream_sector_identifier;
+
+	/* The size of the file
+	 */
+	size64_t file_size;
+
+	/* The offset and size to read
+	 */
+	off64_t offset;
+	size_t size;
+
+	/* The number of reads that succeed before a read fails, -1 if none fails
+	 */
+	int number_of_reads_before_fail;
+
+	/* The number of sector chain walk iterations already done
+	 */
+	int number_of_iterations;
+};
+
+/* Tests the error cases of the libolecf_io_handle_read_stream function on sector chains
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_io_handle_read_stream_sector_chains(
+     void )
+{
+	olecf_test_io_handle_chain_t chains[ ] = {
+		/* Offset beyond the end of the file */
+		{ 8192, 0, 0xfffffffeUL, 0, 4096, 4096, 16, -1, 0 },
+		/* Maximum number of sector chain walk iterations */
+		{ 8192, 0, 0, 0, 4096, 512, 16, -1, LIBOLECF_MAXIMUM_SECTOR_CHAIN_WALK_ITERATIONS },
+		/* Chain ends before the offset */
+		{ 8192, 0xfffffffeUL, 0xfffffffeUL, 0, 4096, 512, 16, -1, 0 },
+		/* Sector identifier beyond the end of the file while walking the chain */
+		{ 8192, 8, 0xfffffffeUL, 0, 4096, 512, 16, -1, 0 },
+		/* Sector identifier not in the SAT while walking the chain */
+		{ 8192, 20, 0xfffffffeUL, 0, 16384, 512, 16, -1, 0 },
+		/* Sector identifier that exceeds INT_MAX while walking the chain */
+		{ 8192, 0x80000000UL, 0, 0, (size64_t) 1 << 42, 512, 16, -1, 0 },
+		/* Cyclic chain */
+		{ 8192, 0, 0, 0, 1024, 0, 1536, -1, 0 },
+		/* Chain ends before the requested size */
+		{ 8192, 0, 0xfffffffeUL, 0, 4096, 0, 1024, -1, 0 },
+		/* Sector identifier beyond the end of the file */
+		{ 8192, 8, 0xfffffffeUL, 0, 4096, 0, 16, -1, 0 },
+		/* Read failure */
+		{ 8192, 0, 0xfffffffeUL, 0, 4096, 0, 16, 0, 0 },
+		/* Sector identifier that exceeds INT_MAX after reading */
+		{ 8192, 0x80000000UL, 0, 0, (size64_t) 1 << 42, 0, 16, -1, 0 },
+		/* Sector identifier not in the SAT after reading */
+		{ 8192, 20, 0xfffffffeUL, 0, 16384, 0, 16, -1, 0 },
+		/* Short sector stream walk exceeds the maximum number of iterations */
+		{ 128, 8, 0xfffffffeUL, 0, 1024, 0, 16, -1, LIBOLECF_MAXIMUM_SECTOR_CHAIN_WALK_ITERATIONS },
+		/* Short sector stream sector identifier beyond the end of the file */
+		{ 128, 8, 0xfffffffeUL, 8, 1024, 0, 16, -1, 0 },
+		/* Short sector stream sector identifier that exceeds INT_MAX */
+		{ 128, 0x2000000UL, 0xfffffffeUL, 0x80000000UL, (size64_t) 1 << 42, 0, 16, -1, 0 },
+		/* Short sector stream sector identifier not in the SAT */
+		{ 128, 8, 0xfffffffeUL, 20, 16384, 0, 16, -1, 0 } };
+
+	uint8_t buffer[ 1536 ];
+	uint8_t data[ 1536 ];
+
+	olecf_test_fake_io_handle_t fake_io_handle;
+
+	libbfio_handle_t *file_io_handle            = NULL;
+	libcerror_error_t *error                    = NULL;
+	libolecf_allocation_table_t *sat            = NULL;
+	libolecf_directory_entry_t *directory_entry = NULL;
+	libolecf_io_handle_t *io_handle             = NULL;
+	void *memset_result                         = NULL;
+	off64_t offset                              = 0;
+	ssize_t read_count                          = 0;
+	int chain_index                             = 0;
+	int number_of_chains                        = (int) ( sizeof( chains ) / sizeof( olecf_test_io_handle_chain_t ) );
+	int result                                  = 0;
+
+	memset_result = memory_set(
+	                 data,
+	                 0,
+	                 sizeof( data ) );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	result = libolecf_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->sector_size                     = 512;
+	io_handle->short_sector_size               = 64;
+	io_handle->sector_stream_minimum_data_size = 4096;
+
+	result = libolecf_allocation_table_initialize(
+	          &sat,
+	          16,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( chain_index = 0;
+	     chain_index < number_of_chains;
+	     chain_index++ )
+	{
+		directory_entry->size                      = chains[ chain_index ].stream_size;
+		directory_entry->sector_identifier         = chains[ chain_index ].sector_identifier;
+		directory_entry->sector_chain_walked_count = 0;
+
+		sat->sector_identifiers[ 0 ] = chains[ chain_index ].next_sector_identifier;
+
+		io_handle->short_sector_stream_start_sector_identifier = chains[ chain_index ].short_sector_stream_sector_identifier;
+		io_handle->sector_chain_walk_iteration_count           = chains[ chain_index ].number_of_iterations;
+
+		result = olecf_test_fake_file_io_handle_initialize(
+		          &file_io_handle,
+		          &fake_io_handle,
+		          data,
+		          sizeof( data ),
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fake_io_handle.size                        = chains[ chain_index ].file_size;
+		fake_io_handle.number_of_reads_before_fail = chains[ chain_index ].number_of_reads_before_fail;
+
+		result = libbfio_handle_open(
+		          file_io_handle,
+		          LIBBFIO_OPEN_READ,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		offset = chains[ chain_index ].offset;
+
+		read_count = libolecf_io_handle_read_stream(
+		              io_handle,
+		              file_io_handle,
+		              sat,
+		              sat,
+		              directory_entry,
+		              &offset,
+		              buffer,
+		              chains[ chain_index ].size,
+		              &error );
+
+		OLECF_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = olecf_test_fake_file_io_handle_initialize(
+	          &file_io_handle,
+	          &fake_io_handle,
+	          data,
+	          sizeof( data ),
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libbfio_handle_open(
+	          file_io_handle,
+	          LIBBFIO_OPEN_READ,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test reading a short sector that is stored in the second sector of the short sector stream
+	 */
+	data[ 1024 ] = 0x5a;
+
+	directory_entry->size                      = 128;
+	directory_entry->sector_identifier         = 8;
+	directory_entry->sector_chain_walked_count = 0;
+
+	sat->sector_identifiers[ 0 ] = 1;
+
+	io_handle->short_sector_stream_start_sector_identifier = 0;
+	io_handle->sector_chain_walk_iteration_count           = 0;
+
+	offset = 0;
+
+	read_count = libolecf_io_handle_read_stream(
+	              io_handle,
+	              file_io_handle,
+	              sat,
+	              sat,
+	              directory_entry,
+	              &offset,
+	              buffer,
+	              16,
+	              &error );
+
+	OLECF_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) 16 );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	OLECF_TEST_ASSERT_EQUAL_UINT8(
+	 "buffer[ 0 ]",
+	 buffer[ 0 ],
+	 0x5a );
+
+	/* Test a missing SAT for a stream that is stored in sectors
+	 */
+	directory_entry->size = 8192;
+	offset                = 0;
+
+	read_count = libolecf_io_handle_read_stream(
+	              io_handle,
+	              file_io_handle,
+	              NULL,
+	              sat,
+	              directory_entry,
+	              &offset,
+	              buffer,
+	              16,
+	              &error );
+
+	OLECF_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a file IO handle of which the size cannot be retrieved or is 0
+	 */
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( chain_index = 0;
+	     chain_index < 2;
+	     chain_index++ )
+	{
+		result = olecf_test_fake_file_io_handle_initialize(
+		          &file_io_handle,
+		          &fake_io_handle,
+		          data,
+		          sizeof( data ),
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libbfio_handle_open(
+		          file_io_handle,
+		          LIBBFIO_OPEN_READ,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fake_io_handle.fail_get_size = ( chain_index == 0 );
+		fake_io_handle.size          = 0;
+
+		read_count = libolecf_io_handle_read_stream(
+		              io_handle,
+		              file_io_handle,
+		              sat,
+		              sat,
+		              directory_entry,
+		              &offset,
+		              buffer,
+		              16,
+		              &error );
+
+		OLECF_TEST_ASSERT_EQUAL_SSIZE(
+		 "read_count",
+		 read_count,
+		 (ssize_t) -1 );
+
+		OLECF_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT64(
+		 "offset",
+		 offset,
+		 (int64_t) 0 );
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		OLECF_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Clean up
+	 */
+	result = libolecf_directory_entry_free(
+	          &directory_entry,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_allocation_table_free(
+	          &sat,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libolecf_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory_entry != NULL )
+	{
+		libolecf_directory_entry_free(
+		 &directory_entry,
+		 NULL );
+	}
+	if( sat != NULL )
+	{
+		libolecf_allocation_table_free(
+		 &sat,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libolecf_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
 
 /* The main program
@@ -1666,6 +2874,14 @@ int main(
 	OLECF_TEST_RUN(
 	 "libolecf_io_handle_read_stream",
 	 olecf_test_io_handle_read_stream );
+
+	OLECF_TEST_RUN(
+	 "libolecf_io_handle_read_tables_errors",
+	 olecf_test_io_handle_read_tables_errors );
+
+	OLECF_TEST_RUN(
+	 "libolecf_io_handle_read_stream_sector_chains",
+	 olecf_test_io_handle_read_stream_sector_chains );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBOLECF_DLL_IMPORT ) */
 

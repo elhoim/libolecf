@@ -30,6 +30,14 @@
 #include <stdio.h>
 #endif
 
+#if defined( HAVE_UNISTD_H )
+#include <unistd.h>
+#endif
+
+#if defined( HAVE_TIME_H )
+#include <time.h>
+#endif
+
 #if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ )
 #if !defined( __USE_GNU )
 #define __USE_GNU
@@ -182,5 +190,187 @@ olecf_test_sighandler_t signal(
 }
 
 #endif /* defined( HAVE_SIGNAL_H ) */
+
+#if defined( HAVE_CLOSE )
+
+static int (*olecf_test_real_close)( int ) = NULL;
+int olecf_test_close_attempts_before_fail = -1;
+
+/* Custom close for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns 0 if successful or -1 on error
+ */
+int close(
+     int file_descriptor )
+{
+	if( olecf_test_real_close == NULL )
+	{
+		olecf_test_real_close = dlsym(
+		                              RTLD_NEXT,
+		                              "close" );
+
+		if( olecf_test_real_close == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( olecf_test_close_attempts_before_fail == 0 )
+	{
+		olecf_test_close_attempts_before_fail = -1;
+
+		/* The descriptor is released, like close does when it reports an error
+		 */
+		(void) olecf_test_real_close(
+		         file_descriptor );
+
+		return( -1 );
+	}
+	else if( olecf_test_close_attempts_before_fail > 0 )
+	{
+		olecf_test_close_attempts_before_fail--;
+	}
+	return( olecf_test_real_close(
+	         file_descriptor ) );
+}
+
+#endif /* defined( HAVE_CLOSE ) */
+
+#if defined( HAVE_UNISTD_H )
+
+static ssize_t (*olecf_test_real_write)( int, const void *, size_t ) = NULL;
+int olecf_test_write_attempts_before_fail = -1;
+
+/* Custom write for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns the number of bytes written or -1 on error
+ */
+ssize_t write(
+     int file_descriptor,
+     const void *buffer,
+     size_t size )
+{
+	if( olecf_test_real_write == NULL )
+	{
+		olecf_test_real_write = dlsym(
+		                              RTLD_NEXT,
+		                              "write" );
+
+		if( olecf_test_real_write == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( olecf_test_write_attempts_before_fail == 0 )
+	{
+		olecf_test_write_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( olecf_test_write_attempts_before_fail > 0 )
+	{
+		olecf_test_write_attempts_before_fail--;
+	}
+	return( olecf_test_real_write(
+	         file_descriptor,
+	         buffer,
+	         size ) );
+}
+
+#endif /* defined( HAVE_UNISTD_H ) */
+
+#if defined( HAVE_SETVBUF )
+
+static int (*olecf_test_real_setvbuf)( FILE *, char *, int, size_t ) = NULL;
+int olecf_test_setvbuf_attempts_before_fail = -1;
+
+/* Custom setvbuf for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns 0 if successful or non-zero on error
+ */
+int setvbuf(
+     FILE *stream,
+     char *buffer,
+     int mode,
+     size_t size )
+{
+	if( olecf_test_real_setvbuf == NULL )
+	{
+		olecf_test_real_setvbuf = dlsym(
+		                                RTLD_NEXT,
+		                                "setvbuf" );
+
+		if( olecf_test_real_setvbuf == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( olecf_test_setvbuf_attempts_before_fail == 0 )
+	{
+		olecf_test_setvbuf_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( olecf_test_setvbuf_attempts_before_fail > 0 )
+	{
+		olecf_test_setvbuf_attempts_before_fail--;
+	}
+	return( olecf_test_real_setvbuf(
+	         stream,
+	         buffer,
+	         mode,
+	         size ) );
+}
+
+#endif /* defined( HAVE_SETVBUF ) */
+
+#if defined( HAVE_CLOCK_GETTIME )
+
+/* With a 64-bit time_t on a 32-bit platform glibc redirects clock_gettime to another symbol
+ */
+#if defined( __USE_TIME_BITS64 ) && defined( __TIMESIZE ) && ( __TIMESIZE == 32 )
+#define OLECF_TEST_CLOCK_GETTIME_SYMBOL	"__clock_gettime64"
+#else
+#define OLECF_TEST_CLOCK_GETTIME_SYMBOL	"clock_gettime"
+#endif
+
+static int (*olecf_test_real_clock_gettime)( clockid_t, struct timespec * ) = NULL;
+int olecf_test_clock_gettime_attempts_before_fail = -1;
+
+/* Custom clock_gettime for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns 0 if successful or -1 on error
+ */
+int clock_gettime(
+     clockid_t clock_identifier,
+     struct timespec *time_structure )
+{
+	if( olecf_test_real_clock_gettime == NULL )
+	{
+		olecf_test_real_clock_gettime = dlsym(
+		                                      RTLD_NEXT,
+		                                      OLECF_TEST_CLOCK_GETTIME_SYMBOL );
+
+		if( olecf_test_real_clock_gettime == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( olecf_test_clock_gettime_attempts_before_fail == 0 )
+	{
+		olecf_test_clock_gettime_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( olecf_test_clock_gettime_attempts_before_fail > 0 )
+	{
+		olecf_test_clock_gettime_attempts_before_fail--;
+	}
+	return( olecf_test_real_clock_gettime(
+	         clock_identifier,
+	         time_structure ) );
+}
+
+#endif /* defined( HAVE_CLOCK_GETTIME ) */
+
 #endif /* defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ ) */
 #endif /* defined( OLECF_TEST_FUNCTION_HOOKS ) */

@@ -151,6 +151,28 @@ int olecf_test_tools_getopt_get_options_string(
 	 result,
 	 -1 );
 
+	/* The buffer is too small for the identifier of the second option
+	 */
+	options_string[ 2 ] = (system_character_t) 'x';
+
+	result = olecftools_getopt_get_options_string(
+	          olecf_test_tools_getopt_options,
+	          4,
+	          options_string,
+	          2 );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	/* The buffer is not written beyond its size
+	 */
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "options_string[ 2 ]",
+	 (int) options_string[ 2 ],
+	 (int) 'x' );
+
 	return( 1 );
 
 on_error:
@@ -327,6 +349,139 @@ on_error:
 	return( 0 );
 }
 
+/* Tests that the olecftools_getopt_usage_fprint function wraps the usage line
+ * and that olecftools_getopt_wrapped_fprint ignores invalid arguments
+ * Returns 1 if successful or 0 if not
+ */
+int olecf_test_tools_getopt_usage_wrapping(
+     void )
+{
+	const olecftools_option_t options[ 4 ] = {
+		{ 'a', "a_very_long_argument_name_number_one_xxxxxxxxxxxxxxxxxxxx", "first" },
+		{ 'b', "a_very_long_argument_name_number_two_xxxxxxxxxxxxxxxxxxxx", "second" },
+		{ 'h', NULL, "help" },
+		{ 0, "source", "the source file" } };
+
+	char output[ 1024 ];
+
+	FILE *stream       = NULL;
+	size_t read_size   = 0;
+	const char *line   = NULL;
+	int number_of_wraps = 0;
+
+	stream = file_stream_open(
+	          "olecf_test_tools_getopt_wrap.log",
+	          FILE_STREAM_OPEN_WRITE );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
+
+	olecftools_getopt_wrapped_fprint(
+	 stream,
+	 0,
+	 0,
+	 "",
+	 "ignored",
+	 7 );
+
+	olecftools_getopt_wrapped_fprint(
+	 stream,
+	 40,
+	 -1,
+	 "",
+	 "ignored",
+	 7 );
+
+	olecftools_getopt_wrapped_fprint(
+	 stream,
+	 40,
+	 40,
+	 "",
+	 "ignored",
+	 7 );
+
+	olecftools_getopt_usage_fprint(
+	 stream,
+	 "olecfinfo",
+	 NULL,
+	 options,
+	 4 );
+
+	file_stream_close(
+	 stream );
+
+	stream = file_stream_open(
+	          "olecf_test_tools_getopt_wrap.log",
+	          FILE_STREAM_OPEN_READ );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
+
+	read_size = file_stream_read(
+	             stream,
+	             output,
+	             1023 );
+
+	file_stream_close(
+	 stream );
+
+	stream = NULL;
+
+	output[ read_size ] = 0;
+
+	/* The output starts with the usage, the ignored text is not printed
+	 */
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "output",
+	 narrow_string_compare(
+	  output,
+	  "Usage: olecfinfo",
+	  16 ),
+	 0 );
+
+	/* The second option, the options without argument and the source are on new lines,
+	 * which are indented by the length of "Usage: olecfinfo"
+	 */
+	line = output;
+
+	while( *line != 0 )
+	{
+		if( *line == '\n' )
+		{
+			if( narrow_string_compare(
+			     line,
+			     "\n                 [ -",
+			     21 ) == 0 )
+			{
+				number_of_wraps++;
+			}
+		}
+		line++;
+	}
+	OLECF_TEST_ASSERT_GREATER_THAN_INT(
+	 "number_of_wraps",
+	 number_of_wraps,
+	 1 );
+
+	(void) remove(
+	        "olecf_test_tools_getopt_wrap.log" );
+
+	return( 1 );
+
+on_error:
+	if( stream != NULL )
+	{
+		file_stream_close(
+		 stream );
+	}
+	(void) remove(
+	        "olecf_test_tools_getopt_wrap.log" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -353,6 +508,10 @@ int main(
 	OLECF_TEST_RUN(
 	 "olecftools_getopt_usage_fprint",
 	 olecf_test_tools_getopt_usage_fprint );
+
+	OLECF_TEST_RUN(
+	 "olecftools_getopt_usage_wrapping",
+	 olecf_test_tools_getopt_usage_wrapping );
 
 	return( EXIT_SUCCESS );
 

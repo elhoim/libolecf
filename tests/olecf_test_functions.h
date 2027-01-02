@@ -32,6 +32,42 @@
 extern "C" {
 #endif
 
+typedef struct olecf_test_fake_io_handle olecf_test_fake_io_handle_t;
+
+struct olecf_test_fake_io_handle
+{
+	/* The data, reads beyond the data return 0-byte values
+	 */
+	const uint8_t *data;
+
+	/* The data size
+	 */
+	size_t data_size;
+
+	/* The reported size
+	 */
+	size64_t size;
+
+	/* The current offset
+	 */
+	off64_t offset;
+
+	/* The number of reads that succeed before a read fails, -1 if none fails
+	 */
+	int number_of_reads_before_fail;
+
+	/* Value to indicate the handle is open
+	 */
+	int is_open;
+
+	/* Values to indicate a function should fail
+	 */
+	int fail_open;
+	int fail_close;
+	int fail_is_open;
+	int fail_get_size;
+};
+
 int olecf_test_get_narrow_source(
      const system_character_t *source,
      char *narrow_string,
@@ -56,6 +92,13 @@ int olecf_test_open_file_io_handle(
 
 int olecf_test_close_file_io_handle(
      libbfio_handle_t **file_io_handle,
+     libcerror_error_t **error );
+
+int olecf_test_fake_file_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     olecf_test_fake_io_handle_t *io_handle,
+     const uint8_t *data,
+     size_t data_size,
      libcerror_error_t **error );
 
 #if defined( __cplusplus )

@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -92,6 +93,48 @@ int olecf_test_allocation_table_initialize(
 
 	/* Test error cases
 	 */
+	result = libolecf_allocation_table_initialize(
+	          &allocation_table,
+	          -1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "allocation_table",
+	 allocation_table );
+
+	result = libolecf_allocation_table_initialize(
+	          &allocation_table,
+	          (int) ( MEMORY_MAXIMUM_ALLOCATION_SIZE / sizeof( uint32_t ) ) + 1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	OLECF_TEST_ASSERT_IS_NULL(
+	 "allocation_table",
+	 allocation_table );
+
 	result = libolecf_allocation_table_initialize(
 	          NULL,
 	          0,
@@ -376,6 +419,23 @@ int olecf_test_allocation_table_resize(
 
 	/* Test error cases
 	 */
+	result = libolecf_allocation_table_resize(
+	          allocation_table,
+	          (int) ( MEMORY_MAXIMUM_ALLOCATION_SIZE / sizeof( uint32_t ) ) + 1,
+	          &error );
+
+	OLECF_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	OLECF_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
 	result = libolecf_allocation_table_resize(
 	          NULL,
 	          8,

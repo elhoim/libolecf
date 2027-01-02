@@ -57,6 +57,14 @@ extern int olecf_test_fprintf_attempts_before_fail;
 
 extern int olecf_test_signal_attempts_before_fail;
 
+extern int olecf_test_clock_gettime_attempts_before_fail;
+
+extern int olecf_test_close_attempts_before_fail;
+
+extern int olecf_test_setvbuf_attempts_before_fail;
+
+extern int olecf_test_write_attempts_before_fail;
+
 #endif /* defined( OLECF_TEST_FUNCTION_HOOKS ) */
 
 #if defined( __cplusplus )

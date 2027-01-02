@@ -196,6 +196,10 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\olecf_test_function_hooks.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\olecf_test_memory.c"
 				>
 			</File>
@@ -227,6 +231,10 @@
 			</File>
 			<File
 				RelativePath="..\..\tests\olecf_test_data.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\olecf_test_function_hooks.h"
 				>
 			</File>
 			<File
